@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "小鲸鱼挂件",
+  "description": "Q弹萌系桌面小鲸鱼挂件与实时额度提醒面板（支持 5 套按压音效与回合结束 Duang 提醒）。",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "小鲸鱼挂件",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "小鲸鱼挂件"
+      }
+    ]
+  }
+}

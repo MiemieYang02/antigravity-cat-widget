@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E0F4FF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <linearGradient id="whaleBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60B8FF"/>
+      <stop offset="100%" stop-color="#3898EC"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="104" height="104" rx="28" fill="url(#bg)"/>
+  <!-- Water spout -->
+  <path d="M62 34 C60 22, 48 20, 45 27" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+  <path d="M66 34 C68 22, 80 20, 83 27" fill="none" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+  <!-- Tail -->
+  <path d="M92 76 C104 68, 112 58, 108 52 C103 52, 98 60, 95 65 C98 58, 100 48, 94 47 C89 50, 88 63, 86 70 Z" fill="#3898EC"/>
+  <!-- Chubby whale body -->
+  <ellipse cx="58" cy="72" rx="34" ry="27" fill="url(#whaleBody)"/>
+  <!-- Creamy belly -->
+  <path d="M28 78 C34 96, 76 98, 88 80 C78 83, 42 84, 28 78 Z" fill="#FFFDF9"/>
+  <!-- Maid frill headband -->
+  <path d="M40 48 Q58 38 76 48 Q68 53 58 51 Q48 53 40 48 Z" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+  <!-- Cute sparkling eyes -->
+  <circle cx="44" cy="68" r="4.5" fill="#1E293B"/>
+  <circle cx="42.5" cy="66.5" r="1.6" fill="#FFFFFF"/>
+  <circle cx="68" cy="68" r="4.5" fill="#1E293B"/>
+  <circle cx="66.5" cy="66.5" r="1.6" fill="#FFFFFF"/>
+  <!-- Rosy blush -->
+  <ellipse cx="37" cy="74" rx="5" ry="2.8" fill="#FDA4AF" opacity="0.85"/>
+  <ellipse cx="75" cy="74" rx="5" ry="2.8" fill="#FDA4AF" opacity="0.85"/>
+  <!-- Smile -->
+  <path d="M52 73 Q56 78 60 73" fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+</svg>
