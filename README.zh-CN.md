@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="assets/gemini-maid.png" width="116" alt="Antigravity Cat Widget Avatar" />
-
 # Antigravity 小猫娘额度挂件 (`cat-widget`)
 
 **专为 Google Antigravity 2.0 打造的角落探头小猫娘陪伴与实时配额看板插件。**  
@@ -33,7 +31,7 @@
 
 - **🪶 纯后台系统托盘程序（不占窗口！）**：采用原生 Win32 `WS_EX_TOOLWINDOW` + `WS_EX_NOACTIVATE` 工具层与右下角系统托盘图标（`Antigravity 小猫娘 · 额度与陪伴`）——**绝不出现在 `Alt+Tab` / `Win+Tab` 窗口列表里**，边打字边戳猫娘也**绝不抢走聊天输入框光标焦点**！
 - **🪟 双重活动边界自由选（`Antigravity 窗口` / `全屏桌面`）**：
-  - **`Antigravity 窗口` 模式（默认）**：基于系统 DWM 真实可视边框，将拖拽、贴边磁吸与翻转严格限制在你的 Antigravity 2.0 主窗口内；拖动或缩放 Antigravity 窗口时小猫娘会实时扒在边角跟着走；窗口最小化或被其他前台软件盖住该角落时自动礼貌隐身，切回即刻秒现！
+  - **`Antigravity 窗口` 模式（默认）**：严格校验真实的 `Antigravity.exe` 主进程窗口（绝不误吸浏览器标签页），基于 DWM 真实可视边框跟随拖拽、缩放与多工作区窗口切换；最小化或被其他前台软件盖住该角落时自动礼貌隐身，切回即刻秒现！
   - **`全屏桌面` 模式**：一键切换为全屏幕边缘自由置顶的全局桌面宠物。
 - **🧲 `1–15` 档磁吸距离自定义 + 贴左自动镜像翻转**：支持 `1–15` 档精细调节边缘磁吸范围（`1` 档约 `12px` 仅贴边吸附，中间随处停放；`15` 档约 `222px` 强力大磁铁）；吸附到左边缘时角色自动水平镜像转身面向内侧，而泡泡内的文字与数字自动反向保持正向清晰可读。
 - **🧸 底部锚定玩偶按压回弹**：严格按 `59.45%` 贴角比例无缝贴合底边，按压时底边不动（`scaleY(0.88) scaleX(1.05)`），松手带过冲阻尼弹簧丝滑回弹。
@@ -46,51 +44,40 @@
 
 ---
 
-## 📂 目录结构
+## 📸 实机效果预览
 
-```text
-cat-widget/
-├── plugin.json              # Antigravity 2.0 原生插件清单
-├── LICENSE                  # MIT 开源许可证（代码）
-├── PROVENANCE.md            # 素材来源说明与社区致谢
-├── README.md                # 英文文档 (English)
-├── README.zh-CN.md          # 简体中文文档
-├── assets/
-│   ├── banner.jpg           # 仓库顶部横幅展示图
-│   ├── gemini-maid.png      # 内置 Gemini 星瞳猫娘立绘 & 插件/托盘头像
-│   ├── Ya1.mp3 / Ya2.mp3    # 成对按压/松手音效（小黄鸭）
-│   ├── D1.mp3 / D2.mp3      # 成对按压/松手音效（清脆组）
-│   ├── minecraft-exp-orb.wav# 回合完成音（Minecraft·经验球）
-│   ├── task-end-a.wav       # 回合完成音（预设 A）
-│   ├── cost-default.wav     # 每轮消耗提示音
-│   └── approve-default.wav  # 等待授权确认提示音
-└── sidecars/
-    └── cat/
-        ├── sidecar.json     # Antigravity Sidecar 与右侧辅助栏面板声明
-        ├── main.mjs         # 零依赖 Node.js Sidecar 后端与热编译守护服务
-        ├── index.html       # Antigravity 右侧辅助栏可视化互动预览与配置面板
-        └── CatFloat.cs      # Windows 原生 WPF 后台托盘与透明贴角挂件源码
-```
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/preview-zh.jpg" width="380" alt="简体中文额度气泡与悬停菜单预览" /><br />
+      <sub><b>简体中文界面</b> · 实时额度大字泡泡 + 悬停呼出 <code>☰</code> 菜单</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/preview-en.jpg" width="380" alt="English Quota Bubble Preview" /><br />
+      <sub><b>English UI</b> · Live 5h & Weekly Quota + Reset Countdown</sub>
+    </td>
+  </tr>
+</table>
+</div>
 
 ---
 
 ## 🚀 安装方式
 
-> ⚠️ **注意**：安装目录名请保持为 **`cat-widget`**（位于 `~/.gemini/config/plugins/cat-widget`），**无需运行 `npm install`**。
+### 方式 A：一句话让 Antigravity 自己装（最省心！）
 
-### 方式 A：Git 克隆安装（推荐，后续可一键 `git pull` 升级）
+直接在你的 **Antigravity 2.0** 对话框里发送下面这句话，让它自己动手安装：
+
+```text
+帮我把 GitHub 上的 MiemieYang02/antigravity-cat-widget 安装到全局插件目录 ~/.gemini/config/plugins/cat-widget 并确认启用
+```
+
+### 方式 B：Git 克隆安装（方便后续一键 `git pull` 升级）
 
 ```powershell
 # Windows PowerShell
 git clone https://github.com/MiemieYang02/antigravity-cat-widget.git "$env:USERPROFILE\.gemini\config\plugins\cat-widget"
-```
-
-### 方式 B：直接发一句话让 Antigravity 帮你装
-
-在 Antigravity 2.0 对话框中直接发送：
-
-```text
-把 https://github.com/MiemieYang02/antigravity-cat-widget 克隆到 ~/.gemini/config/plugins/cat-widget 并确认启用 cat-widget 插件
 ```
 
 ### 方式 C：下载 ZIP 压缩包手动解压
@@ -121,6 +108,36 @@ git clone https://github.com/MiemieYang02/antigravity-cat-widget.git "$env:USERP
 | **悬停右上角 `☰` / 右键猫娘** | 打开设置弹窗（切换中英文、导入自定义立绘、`1–20` 固定底角缩放、音效试听、`1–15` 磁吸距离等） |
 | **右下角系统托盘小图标** | 左键单击直接弹额度泡泡；右键呼出托盘菜单（弹泡泡 / 打开设置 / 回右下角 / 显示或隐藏） |
 | **Antigravity 右侧辅助栏** | 在右侧边栏打开 **「小猫娘挂件」** 面板，在软件内也可直接戳猫娘试音效并同步调整全部参数 |
+
+---
+
+## 📂 目录结构
+
+```text
+cat-widget/
+├── plugin.json              # Antigravity 2.0 原生插件清单
+├── LICENSE                  # MIT 开源许可证（代码）
+├── PROVENANCE.md            # 素材来源说明与社区致谢
+├── README.md                # 英文文档 (English)
+├── README.zh-CN.md          # 简体中文文档
+├── assets/
+│   ├── banner.jpg           # 仓库顶部横幅展示图
+│   ├── preview-zh.jpg       # 实机运行截图（简体中文界面）
+│   ├── preview-en.jpg       # 实机运行截图（英文界面）
+│   ├── gemini-maid.png      # 内置 Gemini 星瞳猫娘立绘 & 插件/托盘头像
+│   ├── Ya1.mp3 / Ya2.mp3    # 成对按压/松手音效（小黄鸭）
+│   ├── D1.mp3 / D2.mp3      # 成对按压/松手音效（清脆组）
+│   ├── minecraft-exp-orb.wav# 回合完成音（Minecraft·经验球）
+│   ├── task-end-a.wav       # 回合完成音（预设 A）
+│   ├── cost-default.wav     # 每轮消耗提示音
+│   └── approve-default.wav  # 等待授权确认提示音
+└── sidecars/
+    └── cat/
+        ├── sidecar.json     # Antigravity Sidecar 与右侧辅助栏面板声明
+        ├── main.mjs         # 零依赖 Node.js Sidecar 后端与热编译守护服务
+        ├── index.html       # Antigravity 右侧辅助栏可视化互动预览与配置面板
+        └── CatFloat.cs      # Windows 原生 WPF 后台托盘与透明贴角挂件源码
+```
 
 ---
 
@@ -157,3 +174,4 @@ git clone https://github.com/MiemieYang02/antigravity-cat-widget.git "$env:USERP
 
 - 本项目代码基于 **[MIT License](LICENSE)** 开源。
 - 漫画思考泡泡几何参数与声画交互体验致敬开源社区 [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) 与 [`Feeesack/codex-maid-widget`](https://github.com/Feeesack/codex-maid-widget)，随包媒体素材说明详见 **[PROVENANCE.md](PROVENANCE.md)**。
+- *本项目为非官方开源社区插件，与 Google、Anthropic 或 Mojang 无隶属或官方背书关系。*

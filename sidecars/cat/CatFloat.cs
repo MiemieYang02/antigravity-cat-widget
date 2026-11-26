@@ -1533,79 +1533,143 @@ namespace AntigravityCatWidget
             return false;
         }
 
+        private bool IsAntigravityProcess(uint pid)
+        {
+            if (pid == 0) return false;
+            bool cached;
+            if (pidIsAgyCache.TryGetValue(pid, out cached))
+            {
+                return cached;
+            }
+            if (pidIsAgyCache.Count > 512)
+            {
+                pidIsAgyCache.Clear();
+            }
+
+            bool match = false;
+            try
+            {
+                Process p = Process.GetProcessById((int)pid);
+                string pName = p.ProcessName ?? "";
+                // Strictly verify the real Antigravity executable name — NEVER match window titles,
+                // otherwise Chrome/Edge tabs mentioning "Antigravity" would be mistaken for the IDE!
+                if (string.Equals(pName, "Antigravity", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(pName, "agy", StringComparison.OrdinalIgnoreCase))
+                {
+                    match = true;
+                }
+                else
+                {
+                    try
+                    {
+                        string exePath = p.MainModule != null ? (p.MainModule.FileName ?? "") : "";
+                        string exeLeaf = System.IO.Path.GetFileNameWithoutExtension(exePath);
+                        if (string.Equals(exeLeaf, "Antigravity", StringComparison.OrdinalIgnoreCase))
+                        {
+                            match = true;
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch
+            {
+                return false;
+            }
+
+            pidIsAgyCache[pid] = match;
+            return match;
+        }
+
+        private bool IsValidAntigravityTopWindow(IntPtr hWnd, out uint pid, out Rect dipRect)
+        {
+            pid = 0;
+            dipRect = Rect.Empty;
+            if (hWnd == IntPtr.Zero || !IsWindow(hWnd) || !IsWindowVisible(hWnd) || IsWindowCloaked(hWnd))
+            {
+                return false;
+            }
+
+            StringBuilder clsSb = new StringBuilder(128);
+            GetClassName(hWnd, clsSb, clsSb.Capacity);
+            if (clsSb.ToString() != "Chrome_WidgetWin_1")
+            {
+                return false;
+            }
+
+            GetWindowThreadProcessId(hWnd, out pid);
+            if (pid == 0 || !IsAntigravityProcess(pid))
+            {
+                return false;
+            }
+
+            if (!IsIconic(hWnd))
+            {
+                if (!GetVisibleFrameDipRect(hWnd, out dipRect)) return false;
+                if (dipRect.Width < 320 || dipRect.Height < 240) return false;
+            }
+            return true;
+        }
+
+        private Dictionary<uint, bool> pidIsAgyCache = new Dictionary<uint, bool>();
+
         private void EnsureAntigravityHwnd()
         {
-            if (cachedAgyHwnd != IntPtr.Zero && IsWindow(cachedAgyHwnd) && IsWindowVisible(cachedAgyHwnd))
+            if (cachedAgyHwnd != IntPtr.Zero)
             {
-                return;
+                if (IsWindow(cachedAgyHwnd) && IsWindowVisible(cachedAgyHwnd) && IsAntigravityProcess(cachedAgyPid))
+                {
+                    return;
+                }
+                cachedAgyHwnd = IntPtr.Zero;
+                cachedAgyPid = 0;
             }
+
             if ((DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 800.0)
             {
                 return;
             }
             lastHwndScanUtc = DateTime.UtcNow;
 
+            IntPtr fg = GetForegroundWindow();
             IntPtr bestHwnd = IntPtr.Zero;
             uint bestPid = 0;
             double bestArea = 0;
-            int myPid = Process.GetCurrentProcess().Id;
+            bool foundFocusedAgy = false;
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
-                if (!IsWindowVisible(hWnd) || IsWindowCloaked(hWnd)) return true;
-
-                StringBuilder clsSb = new StringBuilder(128);
-                GetClassName(hWnd, clsSb, clsSb.Capacity);
-                if (clsSb.ToString() != "Chrome_WidgetWin_1") return true;
-
-                uint pid = 0;
-                GetWindowThreadProcessId(hWnd, out pid);
-                if (pid == 0 || pid == (uint)myPid) return true;
-
-                bool isAgy = false;
-                try
+                uint pid;
+                Rect r;
+                if (!IsValidAntigravityTopWindow(hWnd, out pid, out r))
                 {
-                    string pName = Process.GetProcessById((int)pid).ProcessName;
-                    if (pName.IndexOf("antigravity", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        isAgy = true;
-                    }
-                }
-                catch { }
-
-                if (!isAgy)
-                {
-                    StringBuilder titleSb = new StringBuilder(256);
-                    GetWindowText(hWnd, titleSb, titleSb.Capacity);
-                    if (titleSb.ToString().IndexOf("Antigravity", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        isAgy = true;
-                    }
+                    return true;
                 }
 
-                if (isAgy)
+                if (hWnd == fg && !IsIconic(hWnd))
                 {
-                    if (IsIconic(hWnd))
+                    bestHwnd = hWnd;
+                    bestPid = pid;
+                    foundFocusedAgy = true;
+                    return false; // Active foreground Antigravity window takes top priority
+                }
+
+                if (IsIconic(hWnd))
+                {
+                    if (bestHwnd == IntPtr.Zero)
                     {
-                        if (bestHwnd == IntPtr.Zero)
-                        {
-                            bestHwnd = hWnd;
-                            bestPid = pid;
-                        }
+                        bestHwnd = hWnd;
+                        bestPid = pid;
                     }
-                    else
+                }
+                else if (!foundFocusedAgy)
+                {
+                    double area = r.Width * r.Height;
+                    if (area > bestArea)
                     {
-                        Rect r;
-                        if (GetVisibleFrameDipRect(hWnd, out r))
-                        {
-                            double area = r.Width * r.Height;
-                            if (area > bestArea)
-                            {
-                                bestArea = area;
-                                bestHwnd = hWnd;
-                                bestPid = pid;
-                            }
-                        }
+                        bestArea = area;
+                        bestHwnd = hWnd;
+                        bestPid = pid;
                     }
                 }
                 return true;
@@ -1615,6 +1679,7 @@ namespace AntigravityCatWidget
             {
                 cachedAgyHwnd = bestHwnd;
                 cachedAgyPid = bestPid;
+                lastHostBounds = Rect.Empty; // Force clean corner snap onto newly bound Antigravity window
             }
         }
 
@@ -1673,7 +1738,7 @@ namespace AntigravityCatWidget
                 return;
             }
 
-            // 2. Check foreground window safely (never fooled by Typeless / IME / transparent overlays!)
+            // 2. Check foreground window safely (never fooled by Chrome/Edge or Typeless/IME overlays!)
             IntPtr fg = GetForegroundWindow();
             int myPid = Process.GetCurrentProcess().Id;
             if (fg != IntPtr.Zero)
@@ -1681,7 +1746,21 @@ namespace AntigravityCatWidget
                 uint fgPid = 0;
                 GetWindowThreadProcessId(fg, out fgPid);
 
-                bool isAgyOrUsFocused = (fg == cachedAgyHwnd) || (fgPid == cachedAgyPid) || (fgPid == (uint)myPid);
+                // If user switched to another real Antigravity workspace window, follow that window!
+                if (fg != cachedAgyHwnd && IsAntigravityProcess(fgPid))
+                {
+                    uint verifiedPid;
+                    Rect switchedRect;
+                    if (IsValidAntigravityTopWindow(fg, out verifiedPid, out switchedRect))
+                    {
+                        cachedAgyHwnd = fg;
+                        cachedAgyPid = verifiedPid;
+                        agyRect = switchedRect;
+                        lastHostBounds = Rect.Empty;
+                    }
+                }
+
+                bool isAgyOrUsFocused = (fg == cachedAgyHwnd) || IsAntigravityProcess(fgPid) || (fgPid == (uint)myPid);
                 if (isAgyOrUsFocused)
                 {
                     if (hiddenByHostOcclusion && !this.IsVisible)

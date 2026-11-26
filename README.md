@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="assets/gemini-maid.png" width="116" alt="Antigravity Cat Widget Avatar" />
-
 # Antigravity Cat Widget (`cat-widget`)
 
 **A cute corner-peeking cat-maid mascot & real-time quota companion plugin for Google Antigravity 2.0.**  
@@ -33,7 +31,7 @@ Comic thought bubble · Paired press/release SFX · Real-time Gemini & Claude qu
 
 - **🪶 True Background System-Tray Companion**: Uses native Win32 `WS_EX_TOOLWINDOW` + `WS_EX_NOACTIVATE` — **never clutters `Alt+Tab` or `Win+Tab`**, never steals keyboard focus away from your chat input while typing, and lives quietly in the Windows System Tray (`Antigravity Cat · Quota & Companion`).
 - **🪟 Window-Bound vs. Full-Screen Modes**:
-  - **`Antigravity Window` Mode (Default)**: Locks snapping and movement strictly inside your active Antigravity 2.0 window border (via DWM visible frame bounds), rides along smoothly when you drag/resize Antigravity, and politely hides when Antigravity is minimized or covered by another foreground window.
+  - **`Antigravity Window` Mode (Default)**: Strictly verifies your active `Antigravity.exe` window (via DWM visible frame bounds), rides along smoothly when you drag/resize or switch Antigravity workspaces, and politely hides when Antigravity is minimized or covered by another foreground app.
   - **`Full Screen` Mode**: Acts as a global desktop pet across your entire monitor work area.
 - **🧲 Adjustable `1–15` Magnet Snap & Left-Edge Mirror Flip**: Fine-tune the magnetic snap threshold from `1` (~12px, free placement almost everywhere) to `15` (~222px, strong edge magnet). Docking to the left border smoothly mirror-flips the cat maid to face inward while counter-flipping the bubble text so every number stays readable.
 - **🧸 Bottom-Anchored Squish Physics**: Pressing down squishes the mascot (`scaleY(0.88) scaleX(1.05)`) with her bottom edge anchored flush to the corner (`59.45%` ratio), rebounding with a spring curve on release.
@@ -46,51 +44,40 @@ Comic thought bubble · Paired press/release SFX · Real-time Gemini & Claude qu
 
 ---
 
-## 📂 Directory Structure
+## 📸 Live Preview
 
-```text
-cat-widget/
-├── plugin.json              # Antigravity 2.0 native plugin manifest
-├── LICENSE                  # MIT License (code)
-├── PROVENANCE.md            # Media provenance & upstream credits
-├── README.md                # English documentation
-├── README.zh-CN.md          # Chinese documentation
-├── assets/
-│   ├── banner.jpg           # Repository hero banner
-│   ├── gemini-maid.png      # Built-in Gemini Cat Maid sprite & plugin/tray icon
-│   ├── Ya1.mp3 / Ya2.mp3    # Paired press/release sound set (Rubber Duck)
-│   ├── D1.mp3 / D2.mp3      # Paired press/release sound set (Crisp Pack)
-│   ├── minecraft-exp-orb.wav# Turn completion sound (MC XP Orb)
-│   ├── task-end-a.wav       # Turn completion sound (Preset A)
-│   ├── cost-default.wav     # Per-turn cost bubble sound
-│   └── approve-default.wav  # Waiting-for-approval alert sound
-└── sidecars/
-    └── cat/
-        ├── sidecar.json     # Antigravity Sidecar & Aux Pane declaration
-        ├── main.mjs         # Zero-dependency Node.js Sidecar backend & compiler supervisor
-        ├── index.html       # Right-side Auxiliary Pane interactive preview & settings UI
-        └── CatFloat.cs      # Native Windows WPF background tray & corner overlay source
-```
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/preview-en.jpg" width="380" alt="English Quota Bubble Preview" /><br />
+      <sub><b>English UI</b> · Live 5h & Weekly Quota + Reset Countdown</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/preview-zh.jpg" width="380" alt="Chinese Quota Bubble & Hover Menu Preview" /><br />
+      <sub><b>简体中文界面</b> · 实时额度气泡 + 悬停呼出 <code>☰</code> 菜单</sub>
+    </td>
+  </tr>
+</table>
+</div>
 
 ---
 
 ## 🚀 Installation
 
-> **Important**: Keep the installed folder name as `cat-widget` inside `~/.gemini/config/plugins/`. **No `npm install` is required.**
+### Option A: One-Sentence Agent Install (Easiest!)
 
-### Option A: Git Clone (Recommended — supports easy `git pull` updates)
+Just send this single sentence to your **Antigravity 2.0** chat and let the agent install it for you:
+
+```text
+Install the GitHub plugin MiemieYang02/antigravity-cat-widget into ~/.gemini/config/plugins/cat-widget and make sure it is enabled.
+```
+
+### Option B: Git Clone (Supports easy `git pull` updates)
 
 ```powershell
 # Windows PowerShell
 git clone https://github.com/MiemieYang02/antigravity-cat-widget.git "$env:USERPROFILE\.gemini\config\plugins\cat-widget"
-```
-
-### Option B: Install via Antigravity Prompt (Let the Agent do it!)
-
-Paste this prompt directly into an Antigravity 2.0 chat:
-
-```text
-Clone https://github.com/MiemieYang02/antigravity-cat-widget to ~/.gemini/config/plugins/cat-widget and verify the cat-widget plugin is enabled.
 ```
 
 ### Option C: Download ZIP Archive
@@ -121,6 +108,36 @@ Clone https://github.com/MiemieYang02/antigravity-cat-widget to ~/.gemini/config
 | **Hover / Right-Click Cat Maid** | Hover reveals top-right `☰` button; clicking `☰` or right-clicking the mascot opens the settings popup |
 | **System Tray Icon** | Left-click pops open quota bubble; right-click opens quick actions (`Show Quota`, `Settings`, `Reset Pos`, `Show/Hide`) |
 | **Antigravity Aux Pane** | Open **小猫娘挂件** from the right-side Auxiliary Pane for an in-app interactive stage & synced controls |
+
+---
+
+## 📂 Directory Structure
+
+```text
+cat-widget/
+├── plugin.json              # Antigravity 2.0 native plugin manifest
+├── LICENSE                  # MIT License (code)
+├── PROVENANCE.md            # Media provenance & upstream credits
+├── README.md                # English documentation
+├── README.zh-CN.md          # Chinese documentation
+├── assets/
+│   ├── banner.jpg           # Repository hero banner
+│   ├── preview-en.jpg       # Live preview screenshot (English UI)
+│   ├── preview-zh.jpg       # Live preview screenshot (Chinese UI)
+│   ├── gemini-maid.png      # Built-in Gemini Cat Maid sprite & plugin/tray icon
+│   ├── Ya1.mp3 / Ya2.mp3    # Paired press/release sound set (Rubber Duck)
+│   ├── D1.mp3 / D2.mp3      # Paired press/release sound set (Crisp Pack)
+│   ├── minecraft-exp-orb.wav# Turn completion sound (MC XP Orb)
+│   ├── task-end-a.wav       # Turn completion sound (Preset A)
+│   ├── cost-default.wav     # Per-turn cost bubble sound
+│   └── approve-default.wav  # Waiting-for-approval alert sound
+└── sidecars/
+    └── cat/
+        ├── sidecar.json     # Antigravity Sidecar & Aux Pane declaration
+        ├── main.mjs         # Zero-dependency Node.js Sidecar backend & compiler supervisor
+        ├── index.html       # Right-side Auxiliary Pane interactive preview & settings UI
+        └── CatFloat.cs      # Native Windows WPF background tray & corner overlay source
+```
 
 ---
 
@@ -157,3 +174,4 @@ Clone https://github.com/MiemieYang02/antigravity-cat-widget to ~/.gemini/config
 
 - Code is released under the **[MIT License](LICENSE)**.
 - Media provenance and community inspirations (`MeteorNOX/DeepSeek-Balance-Whale-Widget` & `Feeesack/codex-maid-widget`) are documented in **[PROVENANCE.md](PROVENANCE.md)**.
+- *Unofficial community project — unaffiliated with Google, Anthropic, or Mojang.*
