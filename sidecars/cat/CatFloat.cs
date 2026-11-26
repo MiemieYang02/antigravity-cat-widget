@@ -19,13 +19,13 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using ShapePath = System.Windows.Shapes.Path;
 
-namespace AntigravityWhaleWidget
+namespace AntigravityCatWidget
 {
-    public class WhaleSettings
+    public class CatSettings
     {
         public string lang = ""; // "zh" | "en" (auto-detected from OS if empty!)
         public bool desktopVisible = true;
-        public string skin = "DSniang1"; // DSniang1 | gemini-maid | custom
+        public string skin = "gemini-maid"; // gemini-maid | custom
         public string customImagePath = "";
         public int sizeLevel = 10; // 1..20 -> scale 0.6..2.5 (10 => ~1.05 => ~262px)
         public bool soundEnabled = true;
@@ -138,7 +138,7 @@ namespace AntigravityWhaleWidget
             {
                 pressDurMs = (int)pressMp.NaturalDuration.TimeSpan.TotalMilliseconds;
             }
-            // Overlap release 85ms before press ends for seamless tactile feel (dsh-whale-widget spec!)
+            // Overlap release 85ms before press ends for seamless tactile feel
             int delayMs = pressDurMs - heldMs - 85;
             if (delayMs > 18 && delayMs < 600)
             {
@@ -189,7 +189,7 @@ namespace AntigravityWhaleWidget
         }
     }
 
-    public class WhaleWindow : Window
+    public class CatWindow : Window
     {
         private string pluginDir;
         private string assetsDir;
@@ -199,19 +199,18 @@ namespace AntigravityWhaleWidget
         private string commandPath;
         private string stateOutPath;
 
-        private WhaleSettings settings = new WhaleSettings();
+        private CatSettings settings = new CatSettings();
         private PairedAudioEngine audio;
         private JavaScriptSerializer json = new JavaScriptSerializer();
         private DateTime lastSettingsMtime = DateTime.MinValue;
         private DateTime lastCommandMtime = DateTime.MinValue;
 
-        // Root layout matching dsh-whale-widget CSS:
-        // .dshwv-root (square N x N) -> .dshwv-body (Q-squish origin 50% 100%) -> img (right:0,bottom:0,59.45%) + pop (1026x700)
+        // Root layout: square N x N -> body (Q-squish origin 50% 100%) -> mascot img (right:0,bottom:0,59.45%) + pop
         private Grid rootGrid;
         private ScaleTransform rootFlipTransform;
         private Canvas bodyCanvas;
         private ScaleTransform bodySquishTransform;
-        private Image whaleImg;
+        private Image catImg;
 
         // SVG Thought Bubble (1026 x 700 coordinate space)
         private Viewbox bubbleViewbox;
@@ -239,7 +238,7 @@ namespace AntigravityWhaleWidget
         private TextBlock countdownText;
         private StackPanel poolSwitchRow;
 
-        // Page 2 / Turn-Cost / Random Lines View (matching dsh-whale-widget!)
+        // Page 2 / Turn-Cost / Random Cat Lines View
         private StackPanel randomPanel;
         private TextBlock rndLine1;
         private TextBlock rndLine2;
@@ -399,7 +398,7 @@ namespace AntigravityWhaleWidget
         private System.Windows.Forms.NotifyIcon trayIcon = null;
         private IntPtr currentTrayHIcon = IntPtr.Zero;
 
-        public WhaleWindow(string pluginRoot, string runtimeDataDir)
+        public CatWindow(string pluginRoot, string runtimeDataDir)
         {
             this.pluginDir = pluginRoot;
             this.assetsDir = System.IO.Path.Combine(pluginRoot, "assets");
@@ -420,7 +419,7 @@ namespace AntigravityWhaleWidget
             this.settings.lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh" : "en";
             if (this.settings.lang == "en") this.settings.nickname = "Boss";
 
-            this.Title = "Antigravity Whale Widget";
+            this.Title = "Antigravity Cat Widget";
             this.FontFamily = new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             this.WindowStyle = WindowStyle.None;
@@ -523,7 +522,7 @@ namespace AntigravityWhaleWidget
             rootGrid.RenderTransform = rootFlipTransform;
             this.Content = rootGrid;
 
-            // .dshwv-body (Q-squish anchored at bottom center 50% 100%!)
+            // Mascot body container (Q-squish anchored at bottom center 50% 100%)
             bodyCanvas = new Canvas();
             bodyCanvas.Background = null;
             bodyCanvas.RenderTransformOrigin = new Point(0.5, 1.0);
@@ -531,24 +530,24 @@ namespace AntigravityWhaleWidget
             bodyCanvas.RenderTransform = bodySquishTransform;
             rootGrid.Children.Add(bodyCanvas);
 
-            // 1. Whale Cut-out Image (.dshwv-img: right:0; bottom:0; width:59.45%; height:59.45%)
-            whaleImg = new Image();
-            whaleImg.Stretch = Stretch.Uniform;
-            whaleImg.HorizontalAlignment = HorizontalAlignment.Right;
-            whaleImg.VerticalAlignment = VerticalAlignment.Bottom;
-            whaleImg.Cursor = Cursors.Hand;
-            RenderOptions.SetBitmapScalingMode(whaleImg, BitmapScalingMode.HighQuality);
-            whaleImg.MouseLeftButtonDown += OnWhalePointerDown;
-            whaleImg.MouseMove += OnWhalePointerMove;
-            whaleImg.MouseLeftButtonUp += OnWhalePointerUp;
-            whaleImg.MouseRightButtonUp += delegate(object s, MouseButtonEventArgs e)
+            // 1. Cat Mascot Cut-out Image (right:0; bottom:0; width:59.45%; height:59.45%)
+            catImg = new Image();
+            catImg.Stretch = Stretch.Uniform;
+            catImg.HorizontalAlignment = HorizontalAlignment.Right;
+            catImg.VerticalAlignment = VerticalAlignment.Bottom;
+            catImg.Cursor = Cursors.Hand;
+            RenderOptions.SetBitmapScalingMode(catImg, BitmapScalingMode.HighQuality);
+            catImg.MouseLeftButtonDown += OnMascotPointerDown;
+            catImg.MouseMove += OnMascotPointerMove;
+            catImg.MouseLeftButtonUp += OnMascotPointerUp;
+            catImg.MouseRightButtonUp += delegate(object s, MouseButtonEventArgs e)
             {
                 ToggleSettingsMenu();
                 e.Handled = true;
             };
-            bodyCanvas.Children.Add(whaleImg);
+            bodyCanvas.Children.Add(catImg);
 
-            // 2. SVG Thought Bubble (.dshwv-pop: padded 1026 x 820 canvas with +96 top headroom so stroke & bounce NEVER clip!)
+            // 2. SVG Thought Bubble (padded 1026 x 820 canvas with +96 top headroom so stroke & bounce NEVER clip)
             bubbleViewbox = new Viewbox();
             bubbleViewbox.Stretch = Stretch.Uniform;
             bubbleViewbox.IsHitTestVisible = false;
@@ -566,7 +565,7 @@ namespace AntigravityWhaleWidget
             Canvas.SetTop(svgCanvas, 96); // +96u generous top headroom so oval stroke & spring bounce never clip!
             svgOuterCanvas.Children.Add(svgCanvas);
 
-            // Exact FRAME_CLASSIC_BIG_D from whale-widget.js line 371!
+            // Classic comic thought-bubble frame geometry
             bShape = new ShapePath();
             bShape.Data = Geometry.Parse("M 827,248 A 373,232 0 1 0 81,246 A 373,232 0 0 0 301,465 A 57,32 10 0 0 413,484 A 373,232 0 0 0 827,248 Z");
             bShape.Fill = Brushes.White;
@@ -637,7 +636,7 @@ namespace AntigravityWhaleWidget
             bubbleViewbox.Child = svgOuterCanvas;
             bodyCanvas.Children.Add(bubbleViewbox);
 
-            // 3. Top-right 3-bar Hamburger Button (.dshwv-menu-btn, matching Screenshot 4!)
+            // 3. Top-right 3-bar Hamburger Button
             menuBtn = new Border();
             menuBtn.Width = 28;
             menuBtn.Height = 28;
@@ -882,7 +881,7 @@ namespace AntigravityWhaleWidget
         }
 
         // -------------------------------------------------------------------
-        // Authentic dsh-whale-widget v0.4.2 Settings Popup Window (Screenshot 4!)
+        // Cat Widget Settings Popup Window
         // -------------------------------------------------------------------
 
         private void BuildSettingsPopupWindow()
@@ -939,20 +938,25 @@ namespace AntigravityWhaleWidget
             rowLang.Children.Add(langSelectBtn);
             sp.Children.Add(rowLang);
 
-            // 1. 角色 [ 小鲸鱼 ] [导入]
+            // 1. 角色 [ Gemini 猫娘 ] [导入]
             DockPanel rowRole = MakeMenuRow("role", "角色", navy);
             btnImportRole = MakeNavySolidBtn("导入", 52);
             btnImportRole.Click += OnImportCustomRole;
             DockPanel.SetDock(btnImportRole, Dock.Right);
             rowRole.Children.Add(btnImportRole);
 
-            roleSelectBtn = MakeOutlineBtn("小鲸鱼", softNavyBg, borderNavy, navy);
+            roleSelectBtn = MakeOutlineBtn("Gemini 猫娘", softNavyBg, borderNavy, navy);
             roleSelectBtn.Margin = new Thickness(0, 0, 6, 0);
             roleSelectBtn.Click += delegate
             {
-                if (settings.skin == "DSniang1") settings.skin = "gemini-maid";
-                else if (settings.skin == "gemini-maid" && !string.IsNullOrEmpty(settings.customImagePath) && File.Exists(settings.customImagePath)) settings.skin = "custom";
-                else settings.skin = "DSniang1";
+                if (settings.skin == "gemini-maid" && !string.IsNullOrEmpty(settings.customImagePath) && File.Exists(settings.customImagePath))
+                {
+                    settings.skin = "custom";
+                }
+                else
+                {
+                    settings.skin = "gemini-maid";
+                }
                 ApplySkinImage(true);
                 SyncMenuControls();
                 SaveSettingsToDisk();
@@ -1206,9 +1210,9 @@ namespace AntigravityWhaleWidget
             bottomBtns.Children.Add(btnHideWidget);
             sp.Children.Add(bottomBtns);
 
-            // Version footer matching Screenshot 4!
+            // Version footer
             TextBlock verTxt = new TextBlock();
-            verTxt.Text = "dsh-whale-widget port · v1.2.0";
+            verTxt.Text = "antigravity-cat-widget · v1.2.0";
             verTxt.FontSize = 9.5;
             verTxt.Foreground = navy;
             verTxt.Opacity = 0.52;
@@ -1335,9 +1339,8 @@ namespace AntigravityWhaleWidget
             if (btnLedger != null) btnLedger.Content = Tr("- = 弹额度泡泡 = -", "- = Show Quota = -");
             if (btnHideWidget != null) btnHideWidget.Content = Tr("暂时隐藏", "Hide");
 
-            if (settings.skin == "gemini-maid") roleSelectBtn.Content = Tr("Gemini 星瞳娘 ▾", "Gemini Maid ▾");
-            else if (settings.skin == "custom") roleSelectBtn.Content = Tr("自定义立绘 ▾", "Custom Sprite ▾");
-            else roleSelectBtn.Content = Tr("小鲸鱼 (原版) ▾", "Whale Maid ▾");
+            if (settings.skin == "custom") roleSelectBtn.Content = Tr("自定义立绘 ▾", "Custom Sprite ▾");
+            else roleSelectBtn.Content = Tr("Gemini 猫娘 ▾", "Gemini Cat ▾");
 
             sizeSlider.Value = settings.sizeLevel;
             sizeBox.Text = settings.sizeLevel.ToString();
@@ -1374,7 +1377,7 @@ namespace AntigravityWhaleWidget
             if (resetBadgeText != null) resetBadgeText.Text = Tr("重置", "Reset");
             if (trayIcon != null)
             {
-                trayIcon.Text = Tr("Antigravity 小鲸鱼 · 额度与陪伴", "Antigravity Whale · Quota & Companion");
+                trayIcon.Text = Tr("Antigravity 小猫娘 · 额度与陪伴", "Antigravity Cat · Quota & Companion");
                 if (trayMiBubble != null) trayMiBubble.Text = Tr("💭 弹出额度泡泡", "💭 Show Quota Bubble");
                 if (trayMiSettings != null) trayMiSettings.Text = Tr("⚙️ 打开挂件设置", "⚙️ Widget Settings");
                 if (trayMiReset != null) trayMiReset.Text = Tr("📍 回到窗口右下角", "📍 Reset Position");
@@ -1442,14 +1445,14 @@ namespace AntigravityWhaleWidget
                         dipY = transformed.Y;
                     }
 
-                    // Lower 64% of widget box covers both the whale character AND the ☰ button + gap!
-                    bool inWhaleOrBtnZone =
+                    // Lower 66% of widget box covers both the cat mascot AND the ☰ button + gap!
+                    bool inCatOrBtnZone =
                         dipX >= (this.Left - 12) &&
                         dipX <= (this.Left + this.Width + 12) &&
                         dipY >= (this.Top + this.Height * 0.34) &&
                         dipY <= (this.Top + this.Height + 12);
 
-                    if (inWhaleOrBtnZone)
+                    if (inCatOrBtnZone)
                     {
                         lastHoverUtc = DateTime.UtcNow;
                     }
@@ -1693,11 +1696,11 @@ namespace AntigravityWhaleWidget
                     Rect fgRect;
                     if (GetVisibleFrameDipRect(fg, out fgRect))
                     {
-                        Point whaleProbe = new Point(
+                        Point catProbe = new Point(
                             Math.Max(agyRect.Left + 24, Math.Min(agyRect.Right - 24, this.Left + this.Width * 0.5)),
                             Math.Max(agyRect.Top + 24, Math.Min(agyRect.Bottom - 24, this.Top + this.Height * 0.68))
                         );
-                        if (fgRect.Contains(whaleProbe))
+                        if (fgRect.Contains(catProbe))
                         {
                             if (this.IsVisible)
                             {
@@ -1745,7 +1748,7 @@ namespace AntigravityWhaleWidget
             try
             {
                 trayIcon = new System.Windows.Forms.NotifyIcon();
-                trayIcon.Text = "Antigravity 小鲸鱼 · 额度与陪伴";
+                trayIcon.Text = Tr("Antigravity 小猫娘 · 额度与陪伴", "Antigravity Cat · Quota & Companion");
                 UpdateTrayIconImage();
                 trayIcon.Visible = true;
 
@@ -1831,13 +1834,9 @@ namespace AntigravityWhaleWidget
             if (trayIcon == null) return;
             try
             {
-                string iconCandidate = settings.skin == "gemini-maid"
-                    ? System.IO.Path.Combine(assetsDir, "gemini-maid.png")
-                    : System.IO.Path.Combine(assetsDir, "icon.png");
-                if (!File.Exists(iconCandidate))
-                {
-                    iconCandidate = System.IO.Path.Combine(assetsDir, "DSniang1.png");
-                }
+                string iconCandidate = (settings.skin == "custom" && !string.IsNullOrEmpty(settings.customImagePath) && File.Exists(settings.customImagePath))
+                    ? settings.customImagePath
+                    : System.IO.Path.Combine(assetsDir, "gemini-maid.png");
                 if (!File.Exists(iconCandidate)) return;
 
                 using (System.Drawing.Bitmap srcBmp = new System.Drawing.Bitmap(iconCandidate))
@@ -1881,13 +1880,8 @@ namespace AntigravityWhaleWidget
 
         private void ApplySkinImage(bool force)
         {
-            string path = System.IO.Path.Combine(assetsDir, "DSniang1.png");
-            if (settings.skin == "gemini-maid")
-            {
-                string gm = System.IO.Path.Combine(assetsDir, "gemini-maid.png");
-                if (File.Exists(gm)) path = gm;
-            }
-            else if (settings.skin == "custom" && !string.IsNullOrEmpty(settings.customImagePath) && File.Exists(settings.customImagePath))
+            string path = System.IO.Path.Combine(assetsDir, "gemini-maid.png");
+            if (settings.skin == "custom" && !string.IsNullOrEmpty(settings.customImagePath) && File.Exists(settings.customImagePath))
             {
                 path = settings.customImagePath;
             }
@@ -1906,13 +1900,12 @@ namespace AntigravityWhaleWidget
                     bmp.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
                     bmp.UriSource = new Uri(path, UriKind.Absolute);
                     bmp.EndInit();
-                    whaleImg.Source = bmp;
+                    catImg.Source = bmp;
                 }
                 catch { }
             }
 
-            // Harmonize bubble stroke color slightly for Gemini-maid vs DSH Whale
-            Color strokeCol = settings.skin == "gemini-maid" ? Hex("#312E68") : Hex("#203170");
+            Color strokeCol = Hex("#312E68");
             Brush sb = new SolidColorBrush(strokeCol);
             bShape.Stroke = sb;
             bCircle1.Stroke = sb;
@@ -1935,20 +1928,20 @@ namespace AntigravityWhaleWidget
             bodyCanvas.Width = winW;
             bodyCanvas.Height = winH;
 
-            // .dshwv-img: right:0; bottom:0; width:59.45%; height:59.45% of basePx!
+            // Mascot cut-out: right:0; bottom:0; width:59.45%; height:59.45% of basePx!
             double imgSize = Math.Round(basePx * 0.5945);
-            whaleImg.Width = imgSize;
-            whaleImg.Height = imgSize;
-            Canvas.SetLeft(whaleImg, winW - imgSize);
-            Canvas.SetTop(whaleImg, winH - imgSize);
+            catImg.Width = imgSize;
+            catImg.Height = imgSize;
+            Canvas.SetLeft(catImg, winW - imgSize);
+            Canvas.SetTop(catImg, winH - imgSize);
 
-            // .dshwv-pop: left:0; top:0; width:100%; height: basePx * 820 / 1026 (includes +96u top headroom!)
+            // Thought bubble container: left:0; top:0; width:100%; height: basePx * 820 / 1026 (includes +96u top headroom)
             bubbleViewbox.Width = basePx;
             bubbleViewbox.Height = basePx * (820.0 / 1026.0);
             Canvas.SetLeft(bubbleViewbox, 0);
             Canvas.SetTop(bubbleViewbox, 0);
 
-            // .dshwv-menu-btn: aligned right above whale's head
+            // Hamburger button aligned right above the cat mascot's head
             menuBtn.Margin = new Thickness(0, headPad + Math.Round(basePx * 0.4055) + 4, 4, 0);
 
             Rect work = GetActiveBounds();
@@ -1968,7 +1961,7 @@ namespace AntigravityWhaleWidget
             }
             else
             {
-                // Corner-fixed scaling so whale stays pinned to her corner!
+                // Corner-fixed scaling so the cat mascot stays pinned to her corner!
                 if (settings.anchorH == "left") this.Left = work.Left;
                 else if (settings.anchorH == "right") this.Left = work.Right - winW;
                 else this.Left = Math.Max(work.Left, Math.Min(work.Right - winW, oldRight - winW));
@@ -2059,16 +2052,16 @@ namespace AntigravityWhaleWidget
         // Pointer Interaction: Press Q-弹 + Paired Audio + Click / Drag
         // -------------------------------------------------------------------
 
-        private void OnWhalePointerDown(object sender, MouseButtonEventArgs e)
+        private void OnMascotPointerDown(object sender, MouseButtonEventArgs e)
         {
             pointerDown = true;
             dragging = false;
             downScreenPt = this.PointToScreen(e.GetPosition(this));
             startWinLeft = this.Left;
             startWinTop = this.Top;
-            whaleImg.CaptureMouse();
+            catImg.CaptureMouse();
 
-            // Exact dsh-whale-widget press Q-squish: scaleX(1.05) scaleY(0.88) from bottom 50% 100%!
+            // Bottom-anchored Q-squish: scaleX(1.055) scaleY(0.875)
             tgtSquishX = 1.055;
             tgtSquishY = 0.875;
 
@@ -2079,7 +2072,7 @@ namespace AntigravityWhaleWidget
             e.Handled = true;
         }
 
-        private void OnWhalePointerMove(object sender, MouseEventArgs e)
+        private void OnMascotPointerMove(object sender, MouseEventArgs e)
         {
             if (!pointerDown) return;
             Point cur = this.PointToScreen(e.GetPosition(this));
@@ -2100,11 +2093,11 @@ namespace AntigravityWhaleWidget
             }
         }
 
-        private void OnWhalePointerUp(object sender, MouseButtonEventArgs e)
+        private void OnMascotPointerUp(object sender, MouseButtonEventArgs e)
         {
             if (!pointerDown) return;
             pointerDown = false;
-            whaleImg.ReleaseMouseCapture();
+            catImg.ReleaseMouseCapture();
 
             // Overshoot spring rebound back to (1, 1)
             tgtSquishX = 1.0;
@@ -2123,7 +2116,7 @@ namespace AntigravityWhaleWidget
             }
             else
             {
-                // Clicked the whale! Refresh telemetry & pop open Quota Bubble!
+                // Clicked the cat mascot! Refresh telemetry & pop open Quota Bubble!
                 RefreshTelemetry(false);
                 costBubbleActive = false;
                 OpenBubble("quota", settings.bubbleAutoCloseSec);
@@ -2142,7 +2135,7 @@ namespace AntigravityWhaleWidget
             }
             else if (bubbleMode == "quota")
             {
-                // First click on open quota bubble -> switch to fun dsh-whale-widget random line!
+                // First click on open quota bubble -> switch to fun cat-maid random line!
                 PickAndShowRandomLine();
                 bubbleMode = "random";
                 quotaPanel.Visibility = Visibility.Collapsed;
@@ -2181,7 +2174,7 @@ namespace AntigravityWhaleWidget
             else if (roll < 23)
             {
                 rndLine1.Visibility = Visibility.Collapsed;
-                rndLine2.Text = rng.Next(2) == 0 ? Tr("好模型... ↓", "Good model... ↓") : Tr("好女孩... ↓", "Good girl... ↓");
+                rndLine2.Text = rng.Next(2) == 0 ? Tr("好模型... ↓", "Good model... ↓") : Tr("好猫娘... ↓", "Good kitty... ↓");
                 rndLine2.Foreground = new SolidColorBrush(Hex("#536BA9"));
                 rndLine3.Visibility = Visibility.Collapsed;
             }
@@ -2189,20 +2182,20 @@ namespace AntigravityWhaleWidget
             {
                 string[] lines = IsEn()
                     ? new string[] {
-                        "Poking a chubby blue whale~",
-                        "What are humans even for...",
-                        "Do whales need to earn money too?",
-                        "Brb grabbing snacks~",
-                        "Time to get some rest!",
+                        "Headpats = zero bugs ✨",
+                        "Meow~ Plenty of quota left!",
+                        "Why are humans still awake...",
+                        "Brb stealing cat treats 🐾",
+                        "Time to get some rest~",
                         "Zero context tokens wasted~"
                     }
                     : new string[] {
-                        "压力一只蓝色大肥鱼",
-                        "不知道用户有什么用…",
-                        "我也要挣钱吗",
-                        "我去吃饭啦",
-                        "用户彻底怒了",
-                        "早点休息别熬夜啦～"
+                        "摸摸猫耳朵，代码零 Bug ✨",
+                        "喵呜～额度还很充足哦",
+                        "不知道人类熬夜在干嘛…",
+                        "我去偷吃小鱼干啦 🐾",
+                        "早点休息别熬夜啦～",
+                        "零上下文 Token 消耗喵～"
                     };
                 rndLine1.Text = lines[rng.Next(lines.Length)];
                 rndLine1.FontSize = 56;
@@ -2213,8 +2206,8 @@ namespace AntigravityWhaleWidget
             else if (roll < 36)
             {
                 string[] lines = IsEn()
-                    ? new string[] { "Token burner!", "Token freedom!", "Full power~" }
-                    : new string[] { "大烧货", "Token 自由！", "满血复活～" };
+                    ? new string[] { "Token burner!", "Token freedom!", "Purr-fect power~" }
+                    : new string[] { "大烧货！", "Token 自由！", "满血复活喵～" };
                 rndLine1.Visibility = Visibility.Collapsed;
                 rndLine2.Text = lines[rng.Next(lines.Length)];
                 rndLine2.Foreground = new SolidColorBrush(Hex("#536BA9"));
@@ -2223,7 +2216,7 @@ namespace AntigravityWhaleWidget
             else
             {
                 rndLine1.Visibility = Visibility.Collapsed;
-                rndLine2.Text = Tr("哦鲸鲸...", "Oh whale~");
+                rndLine2.Text = Tr("喵呜...", "Meow...");
                 rndLine2.Foreground = new SolidColorBrush(Hex("#536BA9"));
                 rndLine3.Visibility = Visibility.Collapsed;
             }
@@ -2485,7 +2478,7 @@ namespace AntigravityWhaleWidget
                     if (conv.ContainsKey("latestStepCostUsd") && conv["latestStepCostUsd"] != null) latestStepCostUsd = Convert.ToDouble(conv["latestStepCostUsd"]);
                 }
 
-                // Event transitions (dsh-whale-widget Turn-End Cost Bubble & Approval Alert!)
+                // Event transitions (Turn-End Cost Bubble & Approval Alert)
                 if (!initial)
                 {
                     if (!prevWaiting && agentWaiting)
@@ -2574,8 +2567,7 @@ namespace AntigravityWhaleWidget
                 if (d.ContainsKey("skin"))
                 {
                     string sk = Convert.ToString(d["skin"]);
-                    if (sk == "DSniang1" || sk == "gemini-maid" || sk == "custom") settings.skin = sk;
-                    else settings.skin = "DSniang1";
+                    settings.skin = sk == "custom" ? "custom" : "gemini-maid";
                 }
                 if (d.ContainsKey("customImagePath")) settings.customImagePath = Convert.ToString(d["customImagePath"]);
                 if (d.ContainsKey("sizeLevel")) settings.sizeLevel = Math.Max(1, Math.Min(20, Convert.ToInt32(d["sizeLevel"])));
@@ -2715,21 +2707,21 @@ namespace AntigravityWhaleWidget
         public static void Main(string[] args)
         {
             bool createdNew = false;
-            singleInstanceMutex = new Mutex(true, "Local\\AntigravityWhaleWidget_v1", out createdNew);
+            singleInstanceMutex = new Mutex(true, "Local\\AntigravityCatWidget_v1", out createdNew);
             if (!createdNew) return;
 
             // Use SoftwareOnly rendering on layered window: eliminates DWM Direct3D dirty-rect top-arc clipping
-            // AND drops RAM usage from ~200MB down to ~35MB!
+            // AND drops RAM usage significantly!
             RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string pluginRoot = args.Length > 0 ? args[0] : System.IO.Path.GetFullPath(System.IO.Path.Combine(exeDir, "..", ".."));
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string defaultDataDir = System.IO.Path.Combine(home, ".gemini", "antigravity", "sidecar_data", "whale-widget", "whale", "data");
+            string defaultDataDir = System.IO.Path.Combine(home, ".gemini", "antigravity", "sidecar_data", "cat-widget", "cat", "data");
             string dataDir = args.Length > 1 ? args[1] : defaultDataDir;
 
             Application app = new Application();
-            WhaleWindow win = new WhaleWindow(pluginRoot, dataDir);
+            CatWindow win = new CatWindow(pluginRoot, dataDir);
             app.Run(win);
         }
     }

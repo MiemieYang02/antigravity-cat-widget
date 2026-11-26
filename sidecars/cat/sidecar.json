@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "小猫娘挂件",
+  "description": "Google Antigravity 2.0 角落探头小猫娘挂件与实时额度面板（支持成对按压音效、回合结束提醒与中英双语）。",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "小猫娘挂件",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "小猫娘挂件"
+      }
+    ]
+  }
+}

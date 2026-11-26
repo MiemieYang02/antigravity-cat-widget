@@ -1,15 +1,15 @@
 {
-  "name": "whale-widget",
-  "displayName": "小鲸鱼额度挂件 (Whale Widget)",
+  "name": "cat-widget",
+  "displayName": "Antigravity Cat Widget · 小猫娘额度挂件",
   "version": "1.2.0",
   "author": "MiemieYang02",
-  "homepage": "https://github.com/MiemieYang02/antigravity-whale-widget",
-  "repository": "https://github.com/MiemieYang02/antigravity-whale-widget",
-  "description": "移植自 dsh-whale-widget：原版角落探头小鲸鱼、漫画思考泡泡、原版小黄鸭/成对按压音效与 Gemini 实时额度显示（支持中英双语与系统托盘驻留）。",
-  "logo": "assets/icon.png",
+  "homepage": "https://github.com/MiemieYang02/antigravity-cat-widget",
+  "repository": "https://github.com/MiemieYang02/antigravity-cat-widget",
+  "description": "Google Antigravity 2.0 角落探头小猫娘额度挂件：漫画思考泡泡、成对按压松手音效、Gemini/Claude 实时配额看板、中英双语与系统托盘驻留。",
+  "logo": "assets/gemini-maid.png",
   "suggestedPrompts": [
-    "打开小鲸鱼挂件设置面板",
-    "看看小鲸鱼显示的当前模型剩余额度",
-    "把小鲸鱼角色切换成 Gemini 星瞳娘"
+    "打开小猫娘挂件设置面板",
+    "看看小猫娘同步的当前模型剩余额度",
+    "Switch Cat Widget language to English"
   ]
 }

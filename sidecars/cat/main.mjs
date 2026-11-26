@@ -1,6 +1,6 @@
 /**
- * @fileoverview Antigravity Whale Widget Sidecar Backend (Ported from dsh-whale-widget).
- * Zero external npm dependencies.
+ * @fileoverview Antigravity Cat Widget Sidecar Backend (`cat-widget`).
+ * Zero external npm dependencies · Zero LLM context token overhead.
  */
 
 import { spawn, execFileSync } from 'node:child_process';
@@ -19,8 +19,8 @@ const DEFAULT_DATA_DIR = join(
   '.gemini',
   'antigravity',
   'sidecar_data',
-  'whale-widget',
-  'whale',
+  'cat-widget',
+  'cat',
   'data'
 );
 const DATA_DIR = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || DEFAULT_DATA_DIR;
@@ -44,9 +44,9 @@ const USAGE_MONITOR_SNAPSHOT_PATH = join(
 const DEFAULT_SETTINGS = {
   lang: Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith('zh') ? 'zh' : 'en',
   desktopVisible: true,
-  skin: 'DSniang1',
+  skin: 'gemini-maid',
   customImagePath: '',
-  sizeLevel: 10,
+  sizeLevel: 8,
   soundEnabled: true,
   soundSet: 'duck',
   pressVolume: 85,
@@ -86,8 +86,8 @@ function writeJsonSafe(filePath, obj) {
 function getSettings() {
   const disk = readJsonSafe(SETTINGS_PATH, {});
   const merged = { ...DEFAULT_SETTINGS, ...(disk && typeof disk === 'object' ? disk : {}) };
-  if (!['DSniang1', 'gemini-maid', 'custom'].includes(merged.skin)) {
-    merged.skin = 'DSniang1';
+  if (!['gemini-maid', 'custom'].includes(merged.skin)) {
+    merged.skin = 'gemini-maid';
   }
   return merged;
 }
@@ -98,21 +98,20 @@ function saveSettings(patch) {
   return next;
 }
 
-let whaleProc = null;
+let catProc = null;
 
 function ensureCompiledExe() {
   if (process.platform !== 'win32') return null;
-  const csPath = join(__dirname, 'WhaleFloat.cs');
+  const csPath = join(__dirname, 'CatFloat.cs');
   if (!existsSync(csPath)) return null;
 
   const csMtime = Math.floor(statSync(csPath).mtimeMs);
-  const exeName = `whale-float-${csMtime}.exe`;
+  const exeName = `cat-float-${csMtime}.exe`;
   const exePath = join(DATA_DIR, exeName);
 
-  // Best-effort cleanup of older build artifacts that are no longer running
   try {
     for (const f of readdirSync(DATA_DIR)) {
-      if (f.startsWith('whale-float') && f.endsWith('.exe') && f !== exeName) {
+      if ((f.startsWith('cat-float') || f.startsWith('whale-float')) && f.endsWith('.exe') && f !== exeName) {
         try { unlinkSync(join(DATA_DIR, f)); } catch {}
       }
     }
@@ -146,7 +145,7 @@ function ensureCompiledExe() {
     );
     return exePath;
   } catch (err) {
-    console.error('[whale-widget] Compile error:', err.message);
+    console.error('[cat-widget] Compile error:', err.message);
     return null;
   }
 }
@@ -161,15 +160,15 @@ function isProcessAlive(pid) {
   }
 }
 
-function isDesktopWhaleRunning() {
-  if (whaleProc && whaleProc.exitCode === null && !whaleProc.killed) return true;
+function isDesktopCatRunning() {
+  if (catProc && catProc.exitCode === null && !catProc.killed) return true;
   const st = readJsonSafe(DESKTOP_STATE_PATH, null);
   return Boolean(st && isProcessAlive(st.pid));
 }
 
-function launchDesktopWhaleIfNeeded() {
+function launchDesktopCatIfNeeded() {
   if (process.platform !== 'win32') return false;
-  if (isDesktopWhaleRunning()) return true;
+  if (isDesktopCatRunning()) return true;
   const exePath = ensureCompiledExe();
   if (!exePath) return false;
 
@@ -179,9 +178,9 @@ function launchDesktopWhaleIfNeeded() {
       windowsHide: false,
       stdio: 'ignore',
     });
-    whaleProc = child;
+    catProc = child;
     child.on('exit', () => {
-      if (whaleProc === child) whaleProc = null;
+      if (catProc === child) catProc = null;
     });
     child.unref();
     return true;
@@ -193,7 +192,7 @@ function launchDesktopWhaleIfNeeded() {
 function sendDesktopCommand(cmdObj) {
   writeJsonSafe(COMMAND_PATH, { ...cmdObj, ts: Date.now() });
   if (cmdObj.action === 'show' || cmdObj.action === 'reset_pos') {
-    launchDesktopWhaleIfNeeded();
+    launchDesktopCatIfNeeded();
   }
 }
 
@@ -238,8 +237,7 @@ function getLiveSnapshot() {
 
 const MIME_MAP = {
   '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
 };
@@ -253,11 +251,8 @@ app.page('/', async () => {
 });
 
 const ASSET_FILES = [
-  'DSniang1.png',
   'gemini-maid.png',
-  'icon.png',
-  'logo.svg',
-  'rua.gif',
+  'banner.jpg',
   'Ya1.mp3',
   'Ya2.mp3',
   'D1.mp3',
@@ -266,7 +261,6 @@ const ASSET_FILES = [
   'task-end-a.wav',
   'cost-default.wav',
   'approve-default.wav',
-  'ask-default.wav',
 ];
 
 for (const file of ASSET_FILES) {
@@ -284,13 +278,13 @@ for (const file of ASSET_FILES) {
 app.api('/api/state', async () => ({
   platform: process.platform,
   settings: getSettings(),
-  desktopRunning: isDesktopWhaleRunning(),
+  desktopRunning: isDesktopCatRunning(),
   snapshot: getLiveSnapshot(),
 }), 'GET');
 
 app.api('/api/settings', async (data) => {
   const next = saveSettings(data);
-  if (next.desktopVisible) launchDesktopWhaleIfNeeded();
+  if (next.desktopVisible) launchDesktopCatIfNeeded();
   return { ok: true, settings: next };
 }, 'POST');
 
@@ -300,27 +294,27 @@ app.api('/api/command', async (data) => {
     if (data.action === 'hide') saveSettings({ desktopVisible: false });
     sendDesktopCommand(data);
   }
-  return { ok: true, desktopRunning: isDesktopWhaleRunning() };
+  return { ok: true, desktopRunning: isDesktopCatRunning() };
 }, 'POST');
 
 await app.run();
 
 const initSettings = saveSettings({});
 if (initSettings.desktopVisible) {
-  launchDesktopWhaleIfNeeded();
+  launchDesktopCatIfNeeded();
 }
 
 const pollTimer = setInterval(() => {
   void pollStandaloneFallback();
   const s = getSettings();
-  if (s.desktopVisible && !isDesktopWhaleRunning()) launchDesktopWhaleIfNeeded();
+  if (s.desktopVisible && !isDesktopCatRunning()) launchDesktopCatIfNeeded();
 }, 3000);
 pollTimer.unref?.();
 
 function shutdownCleanly() {
   try {
     sendDesktopCommand({ action: 'quit' });
-    if (whaleProc && !whaleProc.killed) whaleProc.kill();
+    if (catProc && !catProc.killed) catProc.kill();
   } catch {}
   process.exit(0);
 }
