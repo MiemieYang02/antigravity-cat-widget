@@ -453,13 +453,24 @@
         if (pool) {
           const lang = cur.lang === 'en' ? 'en' : 'zh';
           const dict = I18N[lang];
-          const p5 = Math.round(pool.remainingPct ?? 100);
-          const pw = Math.round(pool.weeklyRemainingPct ?? 100);
+          const has5h = pool.has5h !== false && pool.remainingPct != null;
+          const hasWk = pool.hasWeekly !== false && pool.weeklyRemainingPct != null;
+          const p5 = has5h ? Math.round(pool.remainingPct) : 100;
+          const pw = hasWk ? Math.round(pool.weeklyRemainingPct) : 100;
+          const primaryPct = has5h ? p5 : (hasWk ? pw : 100);
           document.getElementById('pPool').textContent = `✨ ${pool.poolLabel || 'Gemini'} ${dict.quotaSuffix}`;
           document.getElementById('pPct').nextElementSibling.textContent = dict.remSuffix;
-          document.getElementById('pPct').textContent = `${p5}`;
-          document.getElementById('pBar').style.width = `${p5}%`;
-          document.getElementById('pSub').textContent = dict.subFmt(pw);
+          document.getElementById('pPct').textContent = `${primaryPct}`;
+          document.getElementById('pBar').style.width = `${primaryPct}%`;
+          if (has5h && hasWk) {
+            document.getElementById('pSub').textContent = dict.subFmt(pw);
+          } else if (!has5h && hasWk) {
+            document.getElementById('pSub').textContent = lang === 'en' ? 'Weekly Quota · No 5h Limit' : '周额度 · 无5小时限制';
+          } else if (has5h && !hasWk) {
+            document.getElementById('pSub').textContent = lang === 'en' ? '5h Quota · No Weekly Limit' : '5小时额度 · 无周额度限制';
+          } else {
+            document.getElementById('pSub').textContent = lang === 'en' ? 'No Quota Limit' : '无额度限制';
+          }
         }
       } catch {}
     }

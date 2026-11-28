@@ -53,10 +53,33 @@ namespace AntigravityCatWidget
     public class PoolSnapshot
     {
         public string label = "Gemini";
+        public bool has5h = true;
+        public bool hasWeekly = true;
         public double remainingPct = 100.0;
         public double weeklyPct = 100.0;
-        public DateTime resetUtc = DateTime.MinValue;
+        public DateTime reset5hUtc = DateTime.MinValue;
+        public DateTime resetWeeklyUtc = DateTime.MinValue;
         public double cycle5hCost = 0.0;
+
+        public double PrimaryRemainingPct
+        {
+            get
+            {
+                if (has5h) return remainingPct;
+                if (hasWeekly) return weeklyPct;
+                return 100.0;
+            }
+        }
+
+        public DateTime PrimaryResetUtc
+        {
+            get
+            {
+                if (has5h && reset5hUtc != DateTime.MinValue) return reset5hUtc;
+                if (hasWeekly && resetWeeklyUtc != DateTime.MinValue) return resetWeeklyUtc;
+                return reset5hUtc != DateTime.MinValue ? reset5hUtc : resetWeeklyUtc;
+            }
+        }
     }
 
     public class PairedAudioEngine
@@ -2557,28 +2580,57 @@ namespace AntigravityCatWidget
             poolTitleText.Text = IsEn() ? (p.label + " Quota") : (p.label + " 额度");
             if (remLblText != null) remLblText.Text = Tr("剩余", "left");
             if (resetBadgeText != null) resetBadgeText.Text = Tr("重置", "Reset");
-            subQuotaLine.Text = IsEn()
-                ? string.Format("5h Pool    Weekly {0:0}%", p.weeklyPct)
-                : string.Format("5小时额度    周额度 {0:0}%", p.weeklyPct);
+
+            if (p.has5h && p.hasWeekly)
+            {
+                subQuotaLine.Text = IsEn()
+                    ? string.Format("5h Pool    Weekly {0:0}%", p.weeklyPct)
+                    : string.Format("5小时额度    周额度 {0:0}%", p.weeklyPct);
+            }
+            else if (!p.has5h && p.hasWeekly)
+            {
+                subQuotaLine.Text = Tr("周额度 · 无5小时限制", "Weekly Quota · No 5h Limit");
+            }
+            else if (p.has5h && !p.hasWeekly)
+            {
+                subQuotaLine.Text = Tr("5小时额度 · 无周额度限制", "5h Quota · No Weekly Limit");
+            }
+            else
+            {
+                subQuotaLine.Text = Tr("无额度限制", "No Quota Limit");
+            }
+
             poolSwitchRow.Visibility = pools.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
-            UpdateResetCountdownText(p.resetUtc);
-            StartRollingPct(p.remainingPct, !animate);
+            UpdateResetCountdownText(p.PrimaryResetUtc);
+            StartRollingPct(p.PrimaryRemainingPct, !animate);
         }
 
         private void UpdateResetCountdownText(DateTime resetUtc)
         {
             if (resetUtc == DateTime.MinValue)
             {
+                countdownText.FontSize = 40;
                 countdownText.Text = "--:--:--";
                 return;
             }
             TimeSpan rem = resetUtc - DateTime.UtcNow;
             if (rem.TotalSeconds <= 0)
             {
+                countdownText.FontSize = 40;
                 countdownText.Text = "00:00:00";
                 return;
             }
+            if (rem.TotalHours >= 24.0)
+            {
+                int days = (int)rem.TotalDays;
+                countdownText.FontSize = 34;
+                countdownText.Text = IsEn()
+                    ? string.Format("{0}d {1:00}:{2:00}:{3:00}", days, rem.Hours, rem.Minutes, rem.Seconds)
+                    : string.Format("{0}天 {1:00}:{2:00}:{3:00}", days, rem.Hours, rem.Minutes, rem.Seconds);
+                return;
+            }
+            countdownText.FontSize = 40;
             int h = (int)rem.TotalHours;
             countdownText.Text = string.Format("{0:00}:{1:00}:{2:00}", h, rem.Minutes, rem.Seconds);
         }
@@ -2594,7 +2646,7 @@ namespace AntigravityCatWidget
             RefreshTelemetry(false);
             if (pools.Count > 0 && activePoolIdx < pools.Count)
             {
-                UpdateResetCountdownText(pools[activePoolIdx].resetUtc);
+                UpdateResetCountdownText(pools[activePoolIdx].PrimaryResetUtc);
             }
         }
 
@@ -2624,6 +2676,9 @@ namespace AntigravityCatWidget
                 if (root.ContainsKey("quotas") && root["quotas"] is Dictionary<string, object>)
                 {
                     Dictionary<string, object> q = (Dictionary<string, object>)root["quotas"];
+                    Dictionary<string, object> fbWeekly = (q.ContainsKey("weekly") && q["weekly"] is Dictionary<string, object>)
+                        ? (Dictionary<string, object>)q["weekly"]
+                        : null;
                     List<PoolSnapshot> nextPools = new List<PoolSnapshot>();
 
                     if (q.ContainsKey("pools") && q["pools"] is System.Collections.ArrayList)
@@ -2633,13 +2688,13 @@ namespace AntigravityCatWidget
                         {
                             if (arr[i] is Dictionary<string, object>)
                             {
-                                nextPools.Add(ParsePool((Dictionary<string, object>)arr[i]));
+                                nextPools.Add(ParsePool((Dictionary<string, object>)arr[i], i == 0 ? fbWeekly : null));
                             }
                         }
                     }
                     else if (q.ContainsKey("activePool") && q["activePool"] is Dictionary<string, object>)
                     {
-                        nextPools.Add(ParsePool((Dictionary<string, object>)q["activePool"]));
+                        nextPools.Add(ParsePool((Dictionary<string, object>)q["activePool"], fbWeekly));
                     }
 
                     if (nextPools.Count > 0)
@@ -2691,7 +2746,8 @@ namespace AntigravityCatWidget
                             rndLine2.Text = string.Format("${0:0.00}", latestStepCostUsd > 0 ? latestStepCostUsd : sessionCostUsd);
                             rndLine2.Foreground = new SolidColorBrush(Hex("#D9383A")); // Signature coral red!
                             rndLine3.Visibility = Visibility.Visible;
-                            double remP = pools.Count > 0 ? pools[0].remainingPct : 100.0;
+                            int curIdx = (activePoolIdx >= 0 && activePoolIdx < pools.Count) ? activePoolIdx : 0;
+                            double remP = pools.Count > 0 ? pools[curIdx].PrimaryRemainingPct : 100.0;
                             rndLine3.Text = IsEn()
                                 ? string.Format("Session ${0:0.00} · {1:0}% left", sessionCostUsd, remP)
                                 : string.Format("会话累计 ${0:0.00} · 剩余 {1:0}%", sessionCostUsd, remP);
@@ -2703,19 +2759,57 @@ namespace AntigravityCatWidget
             catch { }
         }
 
-        private PoolSnapshot ParsePool(Dictionary<string, object> d)
+        private DateTime ParseIsoUtc(object rawVal)
+        {
+            if (rawVal == null) return DateTime.MinValue;
+            DateTime rt;
+            if (DateTime.TryParse(Convert.ToString(rawVal), null, System.Globalization.DateTimeStyles.RoundtripKind, out rt))
+            {
+                return rt.ToUniversalTime();
+            }
+            return DateTime.MinValue;
+        }
+
+        private PoolSnapshot ParsePool(Dictionary<string, object> d, Dictionary<string, object> fallbackWeekly)
         {
             PoolSnapshot p = new PoolSnapshot();
-            if (d.ContainsKey("poolLabel")) p.label = Convert.ToString(d["poolLabel"]);
-            if (d.ContainsKey("remainingPct")) p.remainingPct = Convert.ToDouble(d["remainingPct"]);
-            if (d.ContainsKey("weeklyRemainingPct")) p.weeklyPct = Convert.ToDouble(d["weeklyRemainingPct"]);
-            if (d.ContainsKey("resetTime") && d["resetTime"] != null)
+            if (d.ContainsKey("poolLabel") && d["poolLabel"] != null)
             {
-                DateTime rt;
-                if (DateTime.TryParse(Convert.ToString(d["resetTime"]), null, System.Globalization.DateTimeStyles.RoundtripKind, out rt))
-                {
-                    p.resetUtc = rt.ToUniversalTime();
-                }
+                p.label = Convert.ToString(d["poolLabel"]);
+            }
+
+            bool hasRem5hVal = d.ContainsKey("remainingPct") && d["remainingPct"] != null;
+            bool flag5h = (!d.ContainsKey("has5h") || d["has5h"] == null) ? hasRem5hVal : Convert.ToBoolean(d["has5h"]);
+            p.has5h = flag5h && hasRem5hVal;
+            if (p.has5h)
+            {
+                p.remainingPct = Convert.ToDouble(d["remainingPct"]);
+            }
+
+            bool hasRemWkVal = d.ContainsKey("weeklyRemainingPct") && d["weeklyRemainingPct"] != null;
+            bool flagWk = (!d.ContainsKey("hasWeekly") || d["hasWeekly"] == null) ? hasRemWkVal : Convert.ToBoolean(d["hasWeekly"]);
+            p.hasWeekly = flagWk && hasRemWkVal;
+            if (p.hasWeekly)
+            {
+                p.weeklyPct = Convert.ToDouble(d["weeklyRemainingPct"]);
+            }
+            else if (fallbackWeekly != null && fallbackWeekly.ContainsKey("remainingPct") && fallbackWeekly["remainingPct"] != null)
+            {
+                p.hasWeekly = true;
+                p.weeklyPct = Convert.ToDouble(fallbackWeekly["remainingPct"]);
+            }
+
+            if (d.ContainsKey("resetTime"))
+            {
+                p.reset5hUtc = ParseIsoUtc(d["resetTime"]);
+            }
+            if (d.ContainsKey("weeklyResetTime"))
+            {
+                p.resetWeeklyUtc = ParseIsoUtc(d["weeklyResetTime"]);
+            }
+            if (p.resetWeeklyUtc == DateTime.MinValue && fallbackWeekly != null && fallbackWeekly.ContainsKey("resetTime"))
+            {
+                p.resetWeeklyUtc = ParseIsoUtc(fallbackWeekly["resetTime"]);
             }
             return p;
         }
