@@ -301,6 +301,12 @@ namespace AntigravityCatWidget
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out Win32Rect pvAttribute, int cbAttribute);
 
@@ -1617,12 +1623,23 @@ namespace AntigravityCatWidget
         {
             if (cachedAgyHwnd != IntPtr.Zero)
             {
-                if (IsWindow(cachedAgyHwnd) && IsWindowVisible(cachedAgyHwnd) && IsAntigravityProcess(cachedAgyPid))
+                if (IsWindow(cachedAgyHwnd) && IsWindowVisible(cachedAgyHwnd) && !IsWindowCloaked(cachedAgyHwnd) && IsAntigravityProcess(cachedAgyPid))
                 {
                     return;
                 }
-                cachedAgyHwnd = IntPtr.Zero;
-                cachedAgyPid = 0;
+                if (IsWindow(cachedAgyHwnd) && IsIconic(cachedAgyHwnd) && IsAntigravityProcess(cachedAgyPid))
+                {
+                    // Still valid minimized Antigravity window unless another visible Antigravity window exists
+                    if ((DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 800.0)
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    cachedAgyHwnd = IntPtr.Zero;
+                    cachedAgyPid = 0;
+                }
             }
 
             if ((DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 800.0)
@@ -1701,6 +1718,89 @@ namespace AntigravityCatWidget
             return SystemParameters.WorkArea;
         }
 
+        private bool IsAntigravityCornerOccluded(IntPtr agyHwnd, Rect agyRect)
+        {
+            const uint GW_HWNDPREV = 3;
+            const int GWL_EXSTYLE = -20;
+            const int WS_EX_TRANSPARENT = 0x00000020;
+            const int WS_EX_TOOLWINDOW = 0x00000080;
+            const int WS_EX_NOACTIVATE = 0x08000000;
+
+            bool onLeft = tgtFlipX < 0;
+            double boxLeft = bubbleOpen ? (this.Left + 10) : (onLeft ? (this.Left + 4) : (this.Left + this.Width * 0.38));
+            double boxRight = bubbleOpen ? (this.Left + this.Width - 10) : (onLeft ? (this.Left + this.Width * 0.62) : (this.Left + this.Width - 4));
+            double boxTop = bubbleOpen ? (this.Top + 16) : (this.Top + this.Height * 0.40);
+            double boxBottom = this.Top + this.Height - 4;
+
+            if (boxRight <= boxLeft + 8 || boxBottom <= boxTop + 8)
+            {
+                boxLeft = this.Left + 8;
+                boxRight = this.Left + this.Width - 8;
+                boxTop = this.Top + 8;
+                boxBottom = this.Top + this.Height - 8;
+            }
+
+            Rect rawGuard = new Rect(new Point(boxLeft, boxTop), new Point(Math.Max(boxLeft + 8, boxRight), Math.Max(boxTop + 8, boxBottom)));
+            Rect innerAgy = agyRect;
+            if (innerAgy.Width > 16 && innerAgy.Height > 16)
+            {
+                innerAgy.Inflate(-6, -6);
+            }
+            Rect guardRect = Rect.Intersect(rawGuard, innerAgy);
+            if (guardRect.IsEmpty || guardRect.Width < 6 || guardRect.Height < 6)
+            {
+                guardRect = rawGuard;
+            }
+
+            int myPid = Process.GetCurrentProcess().Id;
+            IntPtr cur = GetWindow(agyHwnd, GW_HWNDPREV);
+            int steps = 0;
+
+            while (cur != IntPtr.Zero && steps < 450)
+            {
+                steps++;
+                if (IsWindowVisible(cur) && !IsIconic(cur) && !IsWindowCloaked(cur))
+                {
+                    StringBuilder clsSb = new StringBuilder(128);
+                    GetClassName(cur, clsSb, clsSb.Capacity);
+                    string cls = clsSb.ToString();
+
+                    // Detect Win+D ("Show Desktop") which raises WorkerW/Progman (hosting SHELLDLL_DefView) above normal windows!
+                    if (cls == "WorkerW" || cls == "Progman")
+                    {
+                        if (FindWindowEx(cur, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+                        {
+                            return true;
+                        }
+                    }
+                    else if (cls != "Shell_TrayWnd" && cls != "SecondaryTrayWnd" && cls != "NotifyIconOverflowWindow")
+                    {
+                        int ex = GetWindowLong(cur, GWL_EXSTYLE);
+                        bool isOverlay = ((ex & WS_EX_TRANSPARENT) != 0) || ((ex & WS_EX_TOOLWINDOW) != 0) || ((ex & WS_EX_NOACTIVATE) != 0);
+                        if (!isOverlay)
+                        {
+                            uint wPid = 0;
+                            GetWindowThreadProcessId(cur, out wPid);
+                            if (wPid != 0 && wPid != (uint)myPid && !IsAntigravityProcess(wPid))
+                            {
+                                Rect wRect;
+                                if (GetVisibleFrameDipRect(cur, out wRect))
+                                {
+                                    Rect inter = Rect.Intersect(wRect, guardRect);
+                                    if (!inter.IsEmpty && inter.Width >= 8 && inter.Height >= 8)
+                                    {
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                cur = GetWindow(cur, GW_HWNDPREV);
+            }
+            return false;
+        }
+
         private void SyncWithHostWindowBounds()
         {
             if (!settings.desktopVisible) return;
@@ -1717,11 +1817,17 @@ namespace AntigravityCatWidget
             EnsureAntigravityHwnd();
             if (cachedAgyHwnd == IntPtr.Zero || !IsWindow(cachedAgyHwnd))
             {
-                return; // Keep current state during transient window recreation
+                if (this.IsVisible)
+                {
+                    hiddenByHostOcclusion = true;
+                    if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
+                    this.Hide();
+                }
+                return;
             }
 
-            // 1. Hide immediately if Antigravity itself is minimized
-            if (IsIconic(cachedAgyHwnd) || !IsWindowVisible(cachedAgyHwnd))
+            // 1. Hide immediately if Antigravity is minimized, invisible, or cloaked on another Virtual Desktop
+            if (IsIconic(cachedAgyHwnd) || !IsWindowVisible(cachedAgyHwnd) || IsWindowCloaked(cachedAgyHwnd))
             {
                 if (this.IsVisible)
                 {
@@ -1738,15 +1844,16 @@ namespace AntigravityCatWidget
                 return;
             }
 
-            // 2. Check foreground window safely (never fooled by Chrome/Edge or Typeless/IME overlays!)
+            // 2. Follow active Antigravity workspace window & walk true Z-order above cachedAgyHwnd!
             IntPtr fg = GetForegroundWindow();
             int myPid = Process.GetCurrentProcess().Id;
+            bool isAgyFocused = false;
+
             if (fg != IntPtr.Zero)
             {
                 uint fgPid = 0;
                 GetWindowThreadProcessId(fg, out fgPid);
 
-                // If user switched to another real Antigravity workspace window, follow that window!
                 if (fg != cachedAgyHwnd && IsAntigravityProcess(fgPid))
                 {
                     uint verifiedPid;
@@ -1760,41 +1867,35 @@ namespace AntigravityCatWidget
                     }
                 }
 
-                bool isAgyOrUsFocused = (fg == cachedAgyHwnd) || IsAntigravityProcess(fgPid) || (fgPid == (uint)myPid);
-                if (isAgyOrUsFocused)
+                isAgyFocused = (fg == cachedAgyHwnd) || IsAntigravityProcess(fgPid);
+            }
+
+            if (isAgyFocused)
+            {
+                if (hiddenByHostOcclusion && !this.IsVisible)
                 {
-                    if (hiddenByHostOcclusion && !this.IsVisible)
-                    {
-                        hiddenByHostOcclusion = false;
-                        this.Show();
-                    }
+                    hiddenByHostOcclusion = false;
+                    this.Show();
                 }
-                else if (!IsOverlayOrShellWindow(fg) && IsWindowVisible(fg) && !IsIconic(fg) && !IsWindowCloaked(fg))
+            }
+            else
+            {
+                // Walk all windows strictly above cachedAgyHwnd in Z-order (catches stacked background windows, Win+D desktop, partial overlaps!)
+                bool occluded = IsAntigravityCornerOccluded(cachedAgyHwnd, agyRect);
+                if (occluded)
                 {
-                    // Another real application window is currently active in front
-                    Rect fgRect;
-                    if (GetVisibleFrameDipRect(fg, out fgRect))
+                    if (this.IsVisible)
                     {
-                        Point catProbe = new Point(
-                            Math.Max(agyRect.Left + 24, Math.Min(agyRect.Right - 24, this.Left + this.Width * 0.5)),
-                            Math.Max(agyRect.Top + 24, Math.Min(agyRect.Bottom - 24, this.Top + this.Height * 0.68))
-                        );
-                        if (fgRect.Contains(catProbe))
-                        {
-                            if (this.IsVisible)
-                            {
-                                hiddenByHostOcclusion = true;
-                                if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
-                                this.Hide();
-                            }
-                            return;
-                        }
-                        else if (hiddenByHostOcclusion && !this.IsVisible)
-                        {
-                            hiddenByHostOcclusion = false;
-                            this.Show();
-                        }
+                        hiddenByHostOcclusion = true;
+                        if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
+                        this.Hide();
                     }
+                    return;
+                }
+                else if (hiddenByHostOcclusion && !this.IsVisible && fg != IntPtr.Zero)
+                {
+                    hiddenByHostOcclusion = false;
+                    this.Show();
                 }
             }
 
