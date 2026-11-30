@@ -325,6 +325,15 @@ namespace AntigravityCatWidget
         private static extern IntPtr GetForegroundWindow();
 
         [DllImport("user32.dll")]
+        private static extern IntPtr GetAncestor(IntPtr hwnd, uint gaFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint crKey, out byte bAlpha, out uint dwFlags);
+
+        [DllImport("user32.dll")]
         private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -421,6 +430,8 @@ namespace AntigravityCatWidget
         private System.Windows.Forms.ToolStripItem trayMiToggle;
         private Rect lastHostBounds = Rect.Empty;
         private bool hiddenByHostOcclusion = false;
+        private bool prevAgyFocused = false;
+        private DateTime lastTopmostReassertUtc = DateTime.MinValue;
         private IntPtr cachedAgyHwnd = IntPtr.Zero;
         private uint cachedAgyPid = 0;
         private DateTime lastHwndScanUtc = DateTime.MinValue;
@@ -1642,40 +1653,103 @@ namespace AntigravityCatWidget
 
         private Dictionary<uint, bool> pidIsAgyCache = new Dictionary<uint, bool>();
 
+        private void ReassertTopmostNoActivate()
+        {
+            try
+            {
+                IntPtr myHwnd = new WindowInteropHelper(this).Handle;
+                if (myHwnd != IntPtr.Zero)
+                {
+                    const uint SWP_NOSIZE = 0x0001;
+                    const uint SWP_NOMOVE = 0x0002;
+                    const uint SWP_NOACTIVATE = 0x0010;
+                    const uint SWP_NOOWNERZORDER = 0x0200;
+                    SetWindowPos(myHwnd, new IntPtr(-1), 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                    lastTopmostReassertUtc = DateTime.UtcNow;
+                }
+            }
+            catch { }
+        }
+
+        private void ShowWidgetCleanly()
+        {
+            hiddenByHostOcclusion = false;
+            if (!this.IsVisible)
+            {
+                this.Show();
+                WriteDesktopState();
+            }
+            ReassertTopmostNoActivate();
+        }
+
+        private void HideWidgetForOcclusion()
+        {
+            hiddenByHostOcclusion = true;
+            if (menuPopupWin != null && menuPopupWin.IsVisible)
+            {
+                menuPopupWin.Hide();
+            }
+            if (this.IsVisible)
+            {
+                this.Hide();
+                WriteDesktopState();
+            }
+        }
+
+        private IntPtr ResolveRootWindow(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero) return IntPtr.Zero;
+            IntPtr root = GetAncestor(hWnd, 2 /* GA_ROOT */);
+            return root != IntPtr.Zero ? root : hWnd;
+        }
+
         private void EnsureAntigravityHwnd()
         {
-            if (cachedAgyHwnd != IntPtr.Zero)
+            IntPtr fg = GetForegroundWindow();
+            IntPtr rootFg = ResolveRootWindow(fg);
+
+            // 1. Immediate zero-latency switch if user is actively focusing an Antigravity window (including child webviews!)
+            if (rootFg != IntPtr.Zero && rootFg != cachedAgyHwnd)
             {
-                if (IsWindow(cachedAgyHwnd) && IsWindowVisible(cachedAgyHwnd) && !IsWindowCloaked(cachedAgyHwnd) && IsAntigravityProcess(cachedAgyPid))
+                uint fgRootPid;
+                Rect fgRootRect;
+                if (IsValidAntigravityTopWindow(rootFg, out fgRootPid, out fgRootRect) && !IsIconic(rootFg))
                 {
+                    cachedAgyHwnd = rootFg;
+                    cachedAgyPid = fgRootPid;
+                    lastHostBounds = Rect.Empty;
                     return;
-                }
-                if (IsWindow(cachedAgyHwnd) && IsIconic(cachedAgyHwnd) && IsAntigravityProcess(cachedAgyPid))
-                {
-                    // Still valid minimized Antigravity window unless another visible Antigravity window exists
-                    if ((DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 800.0)
-                    {
-                        return;
-                    }
-                }
-                else
-                {
-                    cachedAgyHwnd = IntPtr.Zero;
-                    cachedAgyPid = 0;
                 }
             }
 
-            if ((DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 800.0)
+            bool cacheHealthy = cachedAgyHwnd != IntPtr.Zero
+                && IsWindow(cachedAgyHwnd)
+                && IsWindowVisible(cachedAgyHwnd)
+                && !IsIconic(cachedAgyHwnd)
+                && !IsWindowCloaked(cachedAgyHwnd)
+                && IsAntigravityProcess(cachedAgyPid);
+
+            if (cacheHealthy && (DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 900.0)
+            {
+                return;
+            }
+            if (!cacheHealthy && cachedAgyHwnd != IntPtr.Zero && (!IsWindow(cachedAgyHwnd) || !IsAntigravityProcess(cachedAgyPid)))
+            {
+                cachedAgyHwnd = IntPtr.Zero;
+                cachedAgyPid = 0;
+            }
+            if ((DateTime.UtcNow - lastHwndScanUtc).TotalMilliseconds < 650.0 && cachedAgyHwnd != IntPtr.Zero)
             {
                 return;
             }
             lastHwndScanUtc = DateTime.UtcNow;
 
-            IntPtr fg = GetForegroundWindow();
-            IntPtr bestHwnd = IntPtr.Zero;
-            uint bestPid = 0;
-            double bestArea = 0;
-            bool foundFocusedAgy = false;
+            // EnumWindows walks in top-to-bottom Z-order: pick the topmost visible Antigravity window!
+            IntPtr bestVisibleHwnd = IntPtr.Zero;
+            uint bestVisiblePid = 0;
+            IntPtr bestIconicHwnd = IntPtr.Zero;
+            uint bestIconicPid = 0;
 
             EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
@@ -1686,40 +1760,38 @@ namespace AntigravityCatWidget
                     return true;
                 }
 
-                if (hWnd == fg && !IsIconic(hWnd))
+                if (hWnd == rootFg && !IsIconic(hWnd))
                 {
-                    bestHwnd = hWnd;
-                    bestPid = pid;
-                    foundFocusedAgy = true;
-                    return false; // Active foreground Antigravity window takes top priority
+                    bestVisibleHwnd = hWnd;
+                    bestVisiblePid = pid;
+                    return false;
                 }
 
                 if (IsIconic(hWnd))
                 {
-                    if (bestHwnd == IntPtr.Zero)
+                    if (bestIconicHwnd == IntPtr.Zero)
                     {
-                        bestHwnd = hWnd;
-                        bestPid = pid;
+                        bestIconicHwnd = hWnd;
+                        bestIconicPid = pid;
                     }
                 }
-                else if (!foundFocusedAgy)
+                else if (bestVisibleHwnd == IntPtr.Zero)
                 {
-                    double area = r.Width * r.Height;
-                    if (area > bestArea)
-                    {
-                        bestArea = area;
-                        bestHwnd = hWnd;
-                        bestPid = pid;
-                    }
+                    // First visible uncloaked Antigravity window in Z-order is the frontmost one!
+                    bestVisibleHwnd = hWnd;
+                    bestVisiblePid = pid;
                 }
                 return true;
             }, IntPtr.Zero);
 
-            if (bestHwnd != IntPtr.Zero)
+            IntPtr chosenHwnd = bestVisibleHwnd != IntPtr.Zero ? bestVisibleHwnd : bestIconicHwnd;
+            uint chosenPid = bestVisibleHwnd != IntPtr.Zero ? bestVisiblePid : bestIconicPid;
+
+            if (chosenHwnd != IntPtr.Zero && chosenHwnd != cachedAgyHwnd)
             {
-                cachedAgyHwnd = bestHwnd;
-                cachedAgyPid = bestPid;
-                lastHostBounds = Rect.Empty; // Force clean corner snap onto newly bound Antigravity window
+                cachedAgyHwnd = chosenHwnd;
+                cachedAgyPid = chosenPid;
+                lastHostBounds = Rect.Empty;
             }
         }
 
@@ -1748,8 +1820,10 @@ namespace AntigravityCatWidget
             const int WS_EX_TRANSPARENT = 0x00000020;
             const int WS_EX_TOOLWINDOW = 0x00000080;
             const int WS_EX_NOACTIVATE = 0x08000000;
+            const int WS_EX_LAYERED = 0x00080000;
+            const uint LWA_ALPHA = 0x00000002;
 
-            bool onLeft = tgtFlipX < 0;
+            bool onLeft = settings.anchorH == "left" || tgtFlipX < 0;
             double boxLeft = bubbleOpen ? (this.Left + 10) : (onLeft ? (this.Left + 4) : (this.Left + this.Width * 0.38));
             double boxRight = bubbleOpen ? (this.Left + this.Width - 10) : (onLeft ? (this.Left + this.Width * 0.62) : (this.Left + this.Width - 4));
             double boxTop = bubbleOpen ? (this.Top + 16) : (this.Top + this.Height * 0.40);
@@ -1788,7 +1862,6 @@ namespace AntigravityCatWidget
                     GetClassName(cur, clsSb, clsSb.Capacity);
                     string cls = clsSb.ToString();
 
-                    // Detect Win+D ("Show Desktop") which raises WorkerW/Progman (hosting SHELLDLL_DefView) above normal windows!
                     if (cls == "WorkerW" || cls == "Progman")
                     {
                         if (FindWindowEx(cur, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
@@ -1796,10 +1869,30 @@ namespace AntigravityCatWidget
                             return true;
                         }
                     }
-                    else if (cls != "Shell_TrayWnd" && cls != "SecondaryTrayWnd" && cls != "NotifyIconOverflowWindow")
+                    else if (cls != "Shell_TrayWnd"
+                        && cls != "SecondaryTrayWnd"
+                        && cls != "NotifyIconOverflowWindow"
+                        && cls != "Windows.UI.Core.CoreWindow"
+                        && cls != "XamlExplorerHostIslandWindow"
+                        && cls != "ForegroundStaging"
+                        && cls != "ApplicationManager_DesktopShellWindow")
                     {
                         int ex = GetWindowLong(cur, GWL_EXSTYLE);
                         bool isOverlay = ((ex & WS_EX_TRANSPARENT) != 0) || ((ex & WS_EX_TOOLWINDOW) != 0) || ((ex & WS_EX_NOACTIVATE) != 0);
+                        if (!isOverlay && (ex & WS_EX_LAYERED) != 0)
+                        {
+                            uint crKey;
+                            byte bAlpha;
+                            uint dwFlags;
+                            if (GetLayeredWindowAttributes(cur, out crKey, out bAlpha, out dwFlags))
+                            {
+                                if ((dwFlags & LWA_ALPHA) != 0 && bAlpha < 15)
+                                {
+                                    isOverlay = true; // Completely transparent layered window
+                                }
+                            }
+                        }
+
                         if (!isOverlay)
                         {
                             uint wPid = 0;
@@ -1826,13 +1919,26 @@ namespace AntigravityCatWidget
 
         private void SyncWithHostWindowBounds()
         {
-            if (!settings.desktopVisible) return;
+            if (!settings.desktopVisible)
+            {
+                if (this.IsVisible)
+                {
+                    if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
+                    this.Hide();
+                    WriteDesktopState();
+                }
+                return;
+            }
+
             if (settings.boundMode != "window")
             {
-                if (hiddenByHostOcclusion)
+                if (!this.IsVisible)
                 {
-                    hiddenByHostOcclusion = false;
-                    if (!this.IsVisible) this.Show();
+                    ShowWidgetCleanly();
+                }
+                else if ((DateTime.UtcNow - lastTopmostReassertUtc).TotalMilliseconds > 1800.0)
+                {
+                    ReassertTopmostNoActivate();
                 }
                 return;
             }
@@ -1840,24 +1946,15 @@ namespace AntigravityCatWidget
             EnsureAntigravityHwnd();
             if (cachedAgyHwnd == IntPtr.Zero || !IsWindow(cachedAgyHwnd))
             {
-                if (this.IsVisible)
-                {
-                    hiddenByHostOcclusion = true;
-                    if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
-                    this.Hide();
-                }
+                prevAgyFocused = false;
+                HideWidgetForOcclusion();
                 return;
             }
 
-            // 1. Hide immediately if Antigravity is minimized, invisible, or cloaked on another Virtual Desktop
             if (IsIconic(cachedAgyHwnd) || !IsWindowVisible(cachedAgyHwnd) || IsWindowCloaked(cachedAgyHwnd))
             {
-                if (this.IsVisible)
-                {
-                    hiddenByHostOcclusion = true;
-                    if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
-                    this.Hide();
-                }
+                prevAgyFocused = false;
+                HideWidgetForOcclusion();
                 return;
             }
 
@@ -1867,67 +1964,8 @@ namespace AntigravityCatWidget
                 return;
             }
 
-            // 2. Follow active Antigravity workspace window & walk true Z-order above cachedAgyHwnd!
-            IntPtr fg = GetForegroundWindow();
-            int myPid = Process.GetCurrentProcess().Id;
-            bool isAgyFocused = false;
-
-            if (fg != IntPtr.Zero)
-            {
-                uint fgPid = 0;
-                GetWindowThreadProcessId(fg, out fgPid);
-
-                if (fg != cachedAgyHwnd && IsAntigravityProcess(fgPid))
-                {
-                    uint verifiedPid;
-                    Rect switchedRect;
-                    if (IsValidAntigravityTopWindow(fg, out verifiedPid, out switchedRect))
-                    {
-                        cachedAgyHwnd = fg;
-                        cachedAgyPid = verifiedPid;
-                        agyRect = switchedRect;
-                        lastHostBounds = Rect.Empty;
-                    }
-                }
-
-                isAgyFocused = (fg == cachedAgyHwnd) || IsAntigravityProcess(fgPid);
-            }
-
-            if (isAgyFocused)
-            {
-                if (hiddenByHostOcclusion && !this.IsVisible)
-                {
-                    hiddenByHostOcclusion = false;
-                    this.Show();
-                }
-            }
-            else
-            {
-                // Walk all windows strictly above cachedAgyHwnd in Z-order (catches stacked background windows, Win+D desktop, partial overlaps!)
-                bool occluded = IsAntigravityCornerOccluded(cachedAgyHwnd, agyRect);
-                if (occluded)
-                {
-                    if (this.IsVisible)
-                    {
-                        hiddenByHostOcclusion = true;
-                        if (menuPopupWin != null && menuPopupWin.IsVisible) menuPopupWin.Hide();
-                        this.Hide();
-                    }
-                    return;
-                }
-                else if (hiddenByHostOcclusion && !this.IsVisible && fg != IntPtr.Zero)
-                {
-                    hiddenByHostOcclusion = false;
-                    this.Show();
-                }
-            }
-
-            if (hiddenByHostOcclusion && !this.IsVisible)
-            {
-                // If still hidden but Antigravity isn't minimized and foreground is null/shell, keep as-is unless agy regained focus
-                return;
-            }
-
+            // IMPORTANT: Always sync widget coordinates onto agyRect BEFORE occlusion check
+            // so moving/restoring Antigravity while hidden never tests stale off-window coordinates!
             if (!dragging && agyRect != lastHostBounds)
             {
                 double prevL = lastHostBounds.IsEmpty ? agyRect.Left : lastHostBounds.Left;
@@ -1944,6 +1982,44 @@ namespace AntigravityCatWidget
 
                 UpdateLeftMirrorState();
             }
+
+            IntPtr fg = GetForegroundWindow();
+            IntPtr rootFg = ResolveRootWindow(fg);
+            bool isAgyFocused = false;
+
+            if (fg != IntPtr.Zero)
+            {
+                uint fgPid = 0;
+                GetWindowThreadProcessId(fg, out fgPid);
+                uint rootPid = 0;
+                if (rootFg != IntPtr.Zero) GetWindowThreadProcessId(rootFg, out rootPid);
+
+                isAgyFocused = (fg == cachedAgyHwnd)
+                    || (rootFg == cachedAgyHwnd)
+                    || IsAntigravityProcess(fgPid)
+                    || IsAntigravityProcess(rootPid);
+            }
+
+            bool shouldShow = isAgyFocused || !IsAntigravityCornerOccluded(cachedAgyHwnd, agyRect);
+
+            if (shouldShow)
+            {
+                if (!this.IsVisible)
+                {
+                    ShowWidgetCleanly();
+                }
+                else if ((!prevAgyFocused && isAgyFocused) || (DateTime.UtcNow - lastTopmostReassertUtc).TotalMilliseconds > 1800.0)
+                {
+                    // Periodically & on focus-gain reassert HWND_TOPMOST so DWM/Win+D/lockscreen never buries us behind Antigravity!
+                    ReassertTopmostNoActivate();
+                }
+            }
+            else
+            {
+                HideWidgetForOcclusion();
+            }
+
+            prevAgyFocused = isAgyFocused;
         }
 
         private void InitSystemTrayIcon()
@@ -1961,8 +2037,7 @@ namespace AntigravityCatWidget
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         settings.desktopVisible = true;
-                        hiddenByHostOcclusion = false;
-                        if (!this.IsVisible) this.Show();
+                        ShowWidgetCleanly();
                         RefreshTelemetry(false);
                         OpenBubble("quota", Math.Max(6, settings.bubbleAutoCloseSec));
                         SaveSettingsToDisk();
@@ -1973,8 +2048,7 @@ namespace AntigravityCatWidget
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         settings.desktopVisible = true;
-                        hiddenByHostOcclusion = false;
-                        if (!this.IsVisible) this.Show();
+                        ShowWidgetCleanly();
                         ToggleSettingsMenu();
                     }));
                 });
@@ -1985,9 +2059,8 @@ namespace AntigravityCatWidget
                         settings.anchorH = "right";
                         settings.anchorV = "bottom";
                         settings.desktopVisible = true;
-                        hiddenByHostOcclusion = false;
                         ApplyBaseSizeAndSettle(true);
-                        if (!this.IsVisible) this.Show();
+                        ShowWidgetCleanly();
                         OpenBubble("quota", 5);
                         SaveSettingsToDisk();
                     }));
@@ -2000,8 +2073,7 @@ namespace AntigravityCatWidget
                         settings.desktopVisible = !settings.desktopVisible;
                         if (settings.desktopVisible)
                         {
-                            hiddenByHostOcclusion = false;
-                            this.Show();
+                            ShowWidgetCleanly();
                         }
                         else
                         {
@@ -2020,8 +2092,7 @@ namespace AntigravityCatWidget
                         Dispatcher.BeginInvoke(new Action(delegate
                         {
                             settings.desktopVisible = true;
-                            hiddenByHostOcclusion = false;
-                            if (!this.IsVisible) this.Show();
+                            ShowWidgetCleanly();
                             RefreshTelemetry(false);
                             OpenBubble("quota", Math.Max(6, settings.bubbleAutoCloseSec));
                             SaveSettingsToDisk();
@@ -2878,8 +2949,7 @@ namespace AntigravityCatWidget
                 SyncMenuControls();
                 ApplyActivePoolToUI(false);
 
-                if (settings.desktopVisible && !this.IsVisible) this.Show();
-                else if (!settings.desktopVisible && this.IsVisible) this.Hide();
+                SyncWithHostWindowBounds();
                 if (settings.alwaysShowBubble && !bubbleOpen) OpenBubble("quota", 0);
                 WriteDesktopState();
             }
@@ -2915,7 +2985,7 @@ namespace AntigravityCatWidget
                 if (action == "show")
                 {
                     settings.desktopVisible = true;
-                    this.Show();
+                    ShowWidgetCleanly();
                     OpenBubble("quota", Math.Max(5, settings.bubbleAutoCloseSec));
                     SaveSettingsToDisk();
                 }
@@ -2932,7 +3002,7 @@ namespace AntigravityCatWidget
                     settings.anchorV = "bottom";
                     settings.desktopVisible = true;
                     ApplyBaseSizeAndSettle(true);
-                    if (!this.IsVisible) this.Show();
+                    ShowWidgetCleanly();
                     OpenBubble("quota", 5);
                     SaveSettingsToDisk();
                 }
