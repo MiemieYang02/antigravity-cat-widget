@@ -12,6 +12,7 @@
 
 ### 2. Upstream Credits & Trademark Notice
 
+- Built-in heterochromia cat-head sprite (`assets/gemini-maid.png`), hero banner (`assets/banner.jpg`), and bilingual preview set (`assets/preview-*.jpg`) were generously contributed by [`@padsama-oss`](https://github.com/padsama-oss) in [Issue #2](https://github.com/MiemieYang02/antigravity-cat-widget/issues/2).
 - Thought-bubble geometry (`FRAME_CLASSIC_BIG_D`) and paired press/release interaction design take inspiration from [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) (MIT) and [`Feeesack/codex-maid-widget`](https://github.com/Feeesack/codex-maid-widget) (MIT).
 - **Non-Affiliation**: This is an independent, non-commercial open-source community project and is not affiliated with, endorsed by, or sponsored by Google, Anthropic, or Mojang. All product names (`Antigravity`, `Gemini`, `Claude`, `Minecraft`) are used strictly for descriptive compatibility reference.
 - **Rights Contact**: If you believe any media file under `assets/` involves your legitimate rights, please open an Issue in this repository specifying the filename and basis; the maintainer will promptly replace or remove it upon verification.
@@ -30,6 +31,7 @@
 
 ### 二、社区致谢与商标声明
 
+- 内置异色瞳双丸子头小猫娘立绘（`assets/gemini-maid.png`）、顶部横幅（`assets/banner.jpg`）与双语预览图集（`assets/preview-*.jpg`）由社区贡献者 [`@padsama-oss`](https://github.com/padsama-oss) 在 [Issue #2](https://github.com/MiemieYang02/antigravity-cat-widget/issues/2) 中热心制作并授权合入。
 - 漫画思考泡泡几何规范与成对按压/完成音效交互体验致敬开源社区项目 [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)（MIT）与 [`Feeesack/codex-maid-widget`](https://github.com/Feeesack/codex-maid-widget)（MIT）。
 - **非官方声明**：本项目为独立的非商业开源社区插件，与 Google、Anthropic 或 Mojang 无任何隶属、合作或官方背书关系；文中提及的产品名称仅作兼容性说明。
 - **权利反馈**：如果你认为 `assets/` 中的任何媒体素材涉及你的合法权利，请在本仓库提交 Issue 说明文件名与依据，维护者核实后将第一时间替换或移除。

@@ -173,5 +173,6 @@ cat-widget/
 ## 🙏 致谢与开源许可
 
 - 本项目代码基于 **[MIT License](LICENSE)** 开源。
+- 特别感谢 [`@padsama-oss`](https://github.com/padsama-oss)（[#2](https://github.com/MiemieYang02/antigravity-cat-widget/issues/2)）贡献异色瞳双丸子头小猫娘主立绘、顶部横幅与双语实机预览图集！
 - 漫画思考泡泡几何参数与声画交互体验致敬开源社区 [`MeteorNOX/DeepSeek-Balance-Whale-Widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) 与 [`Feeesack/codex-maid-widget`](https://github.com/Feeesack/codex-maid-widget)，随包媒体素材说明详见 **[PROVENANCE.md](PROVENANCE.md)**。
 - *本项目为非官方开源社区插件，与 Google、Anthropic 或 Mojang 无隶属或官方背书关系。*
