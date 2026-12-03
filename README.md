@@ -173,6 +173,6 @@ cat-widget/
 ## 🙏 Credits & License
 
 - Code is released under the **[MIT License](LICENSE)**.
-- Special thanks to [`@padsama-oss`](https://github.com/padsama-oss) ([#2](https://github.com/MiemieYang02/antigravity-cat-widget/issues/2)) for contributing the canonical heterochromia double-bun cat-head sprite, hero banner, and bilingual preview set!
+- Special thanks to [`@padsama-oss`](https://github.com/padsama-oss) ([#2](https://github.com/MiemieYang02/antigravity-cat-widget/issues/2)) for contributing the double-bun starry cat-head sprite, hero banner, and bilingual preview design!
 - Media provenance and community inspirations (`MeteorNOX/DeepSeek-Balance-Whale-Widget` & `Feeesack/codex-maid-widget`) are documented in **[PROVENANCE.md](PROVENANCE.md)**.
 - *Unofficial community project — unaffiliated with Google, Anthropic, or Mojang.*
