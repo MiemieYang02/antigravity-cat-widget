@@ -151,7 +151,7 @@ function ensureCompiledExe() {
 }
 
 function isProcessAlive(pid) {
-  if (!pid || typeof pid !== 'number') return false;
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -160,10 +160,32 @@ function isProcessAlive(pid) {
   }
 }
 
+function isCatFloatProcess(pid) {
+  if (!isProcessAlive(pid)) return false;
+  if (process.platform !== 'win32') return true;
+  const tasklistPath = process.env.SystemRoot
+    ? join(process.env.SystemRoot, 'System32', 'tasklist.exe')
+    : 'tasklist.exe';
+  try {
+    const out = execFileSync(
+      tasklistPath,
+      ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
+      { encoding: 'utf-8', windowsHide: true, timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }
+    ).trim();
+    return /^"(?:cat-float|whale-float)[^"]*\.exe",/i.test(out);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return true;
+    return false;
+  }
+}
+
 function isDesktopCatRunning() {
   if (catProc && catProc.exitCode === null && !catProc.killed) return true;
   const st = readJsonSafe(DESKTOP_STATE_PATH, null);
-  return Boolean(st && isProcessAlive(st.pid));
+  if (!st || !Number.isInteger(st.pid)) return false;
+  if (isCatFloatProcess(st.pid)) return true;
+  try { unlinkSync(DESKTOP_STATE_PATH); } catch {}
+  return false;
 }
 
 function launchDesktopCatIfNeeded() {
